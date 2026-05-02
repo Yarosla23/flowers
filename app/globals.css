@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans:
+      "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font-display:
+      "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    --background: 36 100% 99%;
+    --foreground: 24 18% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 24 18% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 24 18% 15%;
+    --primary: 143 22% 42%;
+    --primary-foreground: 60 33% 98%;
+    --secondary: 336 61% 96%;
+    --secondary-foreground: 24 18% 15%;
+    --muted: 32 38% 96%;
+    --muted-foreground: 24 10% 42%;
+    --accent: 340 51% 92%;
+    --accent-foreground: 24 18% 15%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 146 33% 46%;
+    --success-foreground: 60 33% 98%;
+    --border: 28 22% 88%;
+    --input: 28 22% 88%;
+    --ring: 143 22% 42%;
+    --radius: 1rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-image:
+      radial-gradient(circle at top, rgba(248, 214, 223, 0.4), transparent 30%),
+      linear-gradient(180deg, rgba(255, 249, 252, 1) 0%, rgba(255, 255, 255, 1) 100%);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
