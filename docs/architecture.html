@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Витрина — Архитектура</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, "Segoe UI", sans-serif;
+    background: #0F1218;
+    color: #E3E6EC;
+    padding: 48px 40px;
+    min-height: 100vh;
+  }
+
+  h1 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #1DB97A;
+    margin-bottom: 36px;
+    text-align: center;
+  }
+
+  /* ── Layers ─────────────────────────────────────────────── */
+  .diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .layer {
+    position: relative;
+  }
+
+  .layer-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #4A5568;
+    margin-bottom: 8px;
+  }
+
+  /* ── Arrow between layers ───────────────────────────────── */
+  .arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    flex-direction: column;
+    gap: 0;
+  }
+  .arrow-line {
+    width: 2px;
+    height: 18px;
+    background: linear-gradient(to bottom, #1DB97A40, #1DB97A);
+  }
+  .arrow-head {
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid #1DB97A;
+  }
+
+  /* ── Boxes ──────────────────────────────────────────────── */
+  .box {
+    border-radius: 16px;
+    padding: 20px 24px;
+    border: 1px solid;
+  }
+
+  /* Users row */
+  .users-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+  }
+
+  .user-card {
+    border: 1px solid #1E2535;
+    border-radius: 14px;
+    padding: 16px 20px;
+    background: #161C28;
+    text-align: center;
+  }
+  .user-card .icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+    font-size: 16px;
+  }
+  .user-card .name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #E3E6EC;
+    margin-bottom: 4px;
+  }
+  .user-card .desc {
+    font-size: 11px;
+    color: #6E7A8A;
+    line-height: 1.5;
+  }
+
+  /* Main Next.js box */
+  .nextjs-box {
+    background: #111827;
+    border-color: #1DB97A30;
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 0 0 1px #1DB97A20, 0 24px 60px rgba(29,185,122,0.06);
+  }
+  .nextjs-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .nextjs-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #1DB97A;
+    background: #1DB97A15;
+    border: 1px solid #1DB97A30;
+    border-radius: 6px;
+    padding: 3px 8px;
+  }
+  .nextjs-subtitle {
+    font-size: 11px;
+    color: #4A5568;
+  }
+
+  /* Pages grid */
+  .pages-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .page-card {
+    border-radius: 12px;
+    padding: 14px 16px;
+    border: 1px solid #1E2535;
+  }
+  .page-card .page-title {
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .page-card .page-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .page-card .page-items {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .page-card .page-item {
+    font-size: 10.5px;
+    color: #6E7A8A;
+    line-height: 1.5;
+  }
+
+  /* Landing card */
+  .card-landing { background: #0F1A2C; }
+  .card-landing .page-title { color: #60A5FA; }
+  .card-landing .page-dot { background: #60A5FA; }
+
+  /* Dashboard card */
+  .card-dashboard { background: #0F1F1A; }
+  .card-dashboard .page-title { color: #1DB97A; }
+  .card-dashboard .page-dot { background: #1DB97A; }
+
+  /* Storefront card */
+  .card-storefront { background: #1A1520; }
+  .card-storefront .page-title { color: #A78BFA; }
+  .card-storefront .page-dot { background: #A78BFA; }
+
+  /* Row of smaller boxes */
+  .internals-row {
+    display: grid;
+    grid-template-columns: 1.8fr 1fr 1fr;
+    gap: 10px;
+  }
+
+  .internal-card {
+    border-radius: 12px;
+    padding: 14px 16px;
+    border: 1px solid #1E2535;
+    background: #161C28;
+  }
+  .internal-card .int-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #E3E6EC;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .int-badge {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .int-badge-amber { background: #F5A62318; color: #F5A623; border: 1px solid #F5A62330; }
+  .int-badge-blue  { background: #60A5FA18; color: #60A5FA; border: 1px solid #60A5FA30; }
+  .int-badge-gray  { background: #4A556818; color: #8899AA; border: 1px solid #4A556830; }
+
+  .int-items {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .int-item {
+    font-size: 10.5px;
+    color: #6E7A8A;
+    line-height: 1.5;
+  }
+  .int-item span {
+    color: #8899AA;
+  }
+
+  /* Infrastructure */
+  .infra-box {
+    background: #0D1117;
+    border-color: #1E2535;
+    border-radius: 20px;
+    padding: 24px;
+  }
+  .infra-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr 0.9fr;
+    gap: 12px;
+  }
+  .infra-card {
+    border-radius: 14px;
+    padding: 18px 20px;
+    border: 1px solid #1E2535;
+    background: #161C28;
+  }
+  .infra-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #E3E6EC;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .infra-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .infra-items {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .infra-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+  .infra-key {
+    color: #8899AA;
+    flex-shrink: 0;
+  }
+  .infra-val {
+    color: #6E7A8A;
+  }
+
+  /* Auth flow box */
+  .auth-box {
+    border-radius: 14px;
+    padding: 18px 20px;
+    border: 1px solid #1E2535;
+    background: #161C28;
+  }
+  .auth-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #E3E6EC;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Flow section */
+  .flows {
+    margin-top: 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 1000px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .flow-card {
+    background: #161C28;
+    border: 1px solid #1E2535;
+    border-radius: 16px;
+    padding: 20px 24px;
+  }
+  .flow-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #1DB97A;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .flow-title::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 14px;
+    background: #1DB97A;
+    border-radius: 2px;
+  }
+  .flow-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .flow-step {
+    display: flex;
+    gap: 12px;
+    position: relative;
+  }
+  .flow-step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 13px;
+    top: 26px;
+    bottom: -10px;
+    width: 1px;
+    background: #1E2535;
+  }
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #0F1218;
+    border: 1px solid #1E2535;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #6E7A8A;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .step-body {
+    padding-bottom: 18px;
+  }
+  .step-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #E3E6EC;
+    line-height: 1.4;
+  }
+  .step-sub {
+    font-size: 10.5px;
+    color: #6E7A8A;
+    margin-top: 2px;
+    line-height: 1.5;
+  }
+
+  .tag {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .tag-green  { background: #1DB97A18; color: #1DB97A; border: 1px solid #1DB97A25; }
+  .tag-blue   { background: #60A5FA18; color: #60A5FA; border: 1px solid #60A5FA25; }
+  .tag-violet { background: #A78BFA18; color: #A78BFA; border: 1px solid #A78BFA25; }
+  .tag-amber  { background: #F5A62318; color: #F5A623; border: 1px solid #F5A62325; }
+  .tag-red    { background: #EF444418; color: #F87171; border: 1px solid #EF444425; }
+
+  /* Section divider */
+  .section-title {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #4A5568;
+    margin: 40px 0 16px;
+    text-align: center;
+    max-width: 1000px;
+    margin-left: auto;
+    margin-right: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .section-title::before, .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #1E2535;
+  }
+</style>
+</head>
+<body>
+
+<h1>Витрина — Архитектура приложения</h1>
+
+<div class="diagram">
+
+  <!-- USERS -->
+  <div class="layer">
+    <div class="layer-label">пользователи</div>
+    <div class="users-row">
+      <div class="user-card">
+        <div class="icon" style="background:#60A5FA18">🛍️</div>
+        <div class="name">Покупатель</div>
+        <div class="desc">Открывает витрину через Telegram WebApp или браузер. Просматривает каталог, оформляет заказ.</div>
+      </div>
+      <div class="user-card">
+        <div class="icon" style="background:#1DB97A18">🏪</div>
+        <div class="name">Владелец магазина</div>
+        <div class="desc">Управляет товарами, заказами, настройками через дашборд. Получает уведомления в Telegram.</div>
+      </div>
+      <div class="user-card">
+        <div class="icon" style="background:#F5A62318">🛡️</div>
+        <div class="name">Суперадмин</div>
+        <div class="desc">Видит все магазины, пользователей, подписки платформы через раздел /dashboard/admin.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+  <!-- NEXT.JS APP -->
+  <div class="layer">
+    <div class="layer-label">приложение — next.js 16 (app router)</div>
+    <div class="nextjs-box">
+
+      <div class="nextjs-title">
+        <span class="nextjs-badge">Next.js 16</span>
+        <span class="nextjs-subtitle">Один процесс — фронтенд, бэкенд, Auth, API</span>
+      </div>
+
+      <!-- Pages -->
+      <div class="pages-grid">
+        <div class="page-card card-landing">
+          <div class="page-title">
+            <span class="page-dot"></span>
+            Лендинг
+          </div>
+          <div class="page-items">
+            <div class="page-item">/ — главная страница</div>
+            <div class="page-item">Hero, ScrollStory</div>
+            <div class="page-item">FeaturesScroll, Platform</div>
+            <div class="page-item">HowItWorks, FAQ</div>
+            <div class="page-item">FinalCTA (тарифы)</div>
+          </div>
+        </div>
+        <div class="page-card card-dashboard">
+          <div class="page-title">
+            <span class="page-dot"></span>
+            Дашборд
+          </div>
+          <div class="page-items">
+            <div class="page-item">/dashboard — обзор</div>
+            <div class="page-item">/products — каталог</div>
+            <div class="page-item">/orders — заказы</div>
+            <div class="page-item">/customers — клиенты</div>
+            <div class="page-item">/billing — подписка</div>
+            <div class="page-item">/settings, /onboarding</div>
+          </div>
+        </div>
+        <div class="page-card card-storefront">
+          <div class="page-title">
+            <span class="page-dot"></span>
+            Витрина
+          </div>
+          <div class="page-items">
+            <div class="page-item">/shop/[slug]</div>
+            <div class="page-item">Публичный каталог</div>
+            <div class="page-item">Карточка товара</div>
+            <div class="page-item">Корзина (localStorage)</div>
+            <div class="page-item">Оформление заказа</div>
+            <div class="page-item">Telegram WebApp</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Internals -->
+      <div class="internals-row">
+        <div class="internal-card">
+          <div class="int-title">
+            <span class="int-badge int-badge-amber">Server Actions</span>
+            actions/
+          </div>
+          <div class="int-items">
+            <div class="int-item"><span>auth.ts</span> — регистрация, вход, сброс пароля</div>
+            <div class="int-item"><span>products.ts</span> — CRUD товаров и изображений</div>
+            <div class="int-item"><span>orders.ts</span> — смена статусов заказов</div>
+            <div class="int-item"><span>billing.ts</span> — создание подписки, смена тарифа</div>
+            <div class="int-item"><span>settings.ts</span> — настройки магазина</div>
+            <div class="int-item"><span>onboarding.ts</span> — создание магазина</div>
+          </div>
+        </div>
+        <div class="internal-card">
+          <div class="int-title">
+            <span class="int-badge int-badge-blue">API Routes</span>
+            app/api/
+          </div>
+          <div class="int-items">
+            <div class="int-item"><span>/orders</span> — оформление заказа</div>
+            <div class="int-item"><span>/upload</span> — Cloudinary upload</div>
+            <div class="int-item"><span>/stripe/webhook</span></div>
+            <div class="int-item"><span>/yookassa/webhook</span></div>
+            <div class="int-item"><span>/auth/[...nextauth]</span></div>
+          </div>
+        </div>
+        <div class="internal-card">
+          <div class="int-title">
+            <span class="int-badge int-badge-gray">Auth + Edge</span>
+          </div>
+          <div class="int-items">
+            <div class="int-item"><span>proxy.ts</span> — middleware, защита /dashboard</div>
+            <div class="int-item"><span>auth.ts</span> — NextAuth v5 + Prisma</div>
+            <div class="int-item"><span>auth.config.ts</span> — Edge runtime (без Prisma)</div>
+            <div class="int-item"><span>JWT</span> — сессии в cookie</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+  <!-- INFRASTRUCTURE -->
+  <div class="layer">
+    <div class="layer-label">инфраструктура</div>
+    <div class="infra-box">
+      <div class="infra-grid">
+
+        <div class="infra-card">
+          <div class="infra-title">
+            <span class="infra-dot" style="background:#1DB97A"></span>
+            PostgreSQL + Prisma ORM
+          </div>
+          <div class="infra-items">
+            <div class="infra-row"><span class="infra-key">User / Account</span><span class="infra-val">аутентификация</span></div>
+            <div class="infra-row"><span class="infra-key">Shop</span><span class="infra-val">магазин + настройки</span></div>
+            <div class="infra-row"><span class="infra-key">Product / Category</span><span class="infra-val">каталог</span></div>
+            <div class="infra-row"><span class="infra-key">Order / OrderItem</span><span class="infra-val">заказы</span></div>
+            <div class="infra-row"><span class="infra-key">Customer</span><span class="infra-val">покупатели</span></div>
+            <div class="infra-row"><span class="infra-key">Subscription</span><span class="infra-val">тарифы и оплата</span></div>
+            <div class="infra-row"><span class="infra-key">ShopMembership</span><span class="infra-val">роли в магазине</span></div>
+          </div>
+        </div>
+
+        <div class="infra-card">
+          <div class="infra-title">
+            <span class="infra-dot" style="background:#60A5FA"></span>
+            Платежи
+          </div>
+          <div class="infra-items">
+            <div class="infra-row"><span class="infra-key">Stripe</span><span class="infra-val">международные подписки</span></div>
+            <div class="infra-row"><span class="infra-key">ЮKassa</span><span class="infra-val">российские подписки</span></div>
+            <div class="infra-row"><span class="infra-key">Demo mode</span><span class="infra-val">без реальных платежей</span></div>
+            <div style="margin-top:10px" class="infra-row"><span class="infra-key">Webhook</span><span class="infra-val">→ обновление статуса подписки</span></div>
+          </div>
+        </div>
+
+        <div class="infra-card">
+          <div class="infra-title">
+            <span class="infra-dot" style="background:#A78BFA"></span>
+            Внешние сервисы
+          </div>
+          <div class="infra-items">
+            <div class="infra-row"><span class="infra-key">Telegram</span><span class="infra-val">уведомления о заказах</span></div>
+            <div class="infra-row"><span class="infra-key">Cloudinary</span><span class="infra-val">CDN для фото товаров</span></div>
+            <div class="infra-row"><span class="infra-key">Nodemailer</span><span class="infra-val">сброс пароля</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FLOWS -->
+<div class="section-title">ключевые потоки</div>
+
+<div class="flows">
+
+  <div class="flow-card">
+    <div class="flow-title">Поток заказа</div>
+    <div class="flow-steps">
+      <div class="flow-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Покупатель открывает витрину</div>
+          <div class="step-sub"><span class="tag tag-violet">/shop/[slug]</span> через Telegram или браузер</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Добавляет товары в корзину</div>
+          <div class="step-sub">Состояние в <span class="tag tag-blue">localStorage</span> — без авторизации</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Оформляет заказ</div>
+          <div class="step-sub"><span class="tag tag-amber">POST /api/orders</span> → Order + OrderItems в PostgreSQL</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <div class="step-title">Уведомление владельцу</div>
+          <div class="step-sub"><span class="tag tag-blue">Telegram Bot API</span> → сообщение с составом заказа</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <div class="step-title">Онлайн-оплата (опционально)</div>
+          <div class="step-sub">Stripe / ЮKassa → webhook → <span class="tag tag-green">Order.status = paid</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flow-card">
+    <div class="flow-title">Защита маршрутов</div>
+    <div class="flow-steps">
+      <div class="flow-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Запрос к /dashboard/*</div>
+          <div class="step-sub">Перехватывается <span class="tag tag-amber">proxy.ts</span> (Edge middleware)</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Проверка сессии</div>
+          <div class="step-sub">Нет JWT → <span class="tag tag-red">редирект /login</span></div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Проверка магазина</div>
+          <div class="step-sub">Нет ShopMembership → <span class="tag tag-amber">редирект /onboarding</span></div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <div class="step-title">Проверка подписки</div>
+          <div class="step-sub">status ≠ active/trialing → <span class="tag tag-amber">редирект /billing</span></div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <div class="step-title">Доступ разрешён</div>
+          <div class="step-sub"><span class="tag tag-green">Дашборд открывается</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

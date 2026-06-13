@@ -1,0 +1,17 @@
+[project]
+name = "flowersaas-backend"
+version = "0.1.0"
+description = "FlowerSaaS API — FastAPI async backend"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

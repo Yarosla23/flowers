@@ -6,38 +6,35 @@
 
 @layer base {
   :root {
-    --font-sans:
-      "DM Sans", "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-    --font-display:
-      "Playfair Display", "Didot", "Bodoni MT", "Palatino Linotype", Georgia, serif;
-    --font-mono:
-      "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+    --font-sans: "DM Sans", "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-display: "Playfair Display", "Didot", "Bodoni MT", "Palatino Linotype", Georgia, serif;
+    --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
 
-    /* ── Light / app theme ─────────────────────────────────── */
-    --background: 36 100% 99%;
-    --foreground: 24 18% 15%;
+    /* ── App light theme ─────────────────────────────────────── */
+    --background: 40 25% 98%;
+    --foreground: 222 20% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 24 18% 15%;
+    --card-foreground: 222 20% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 24 18% 15%;
-    --primary: 143 22% 42%;
-    --primary-foreground: 60 33% 98%;
-    --secondary: 336 61% 96%;
-    --secondary-foreground: 24 18% 15%;
-    --muted: 32 38% 96%;
-    --muted-foreground: 24 10% 42%;
-    --accent: 340 51% 92%;
-    --accent-foreground: 24 18% 15%;
+    --popover-foreground: 222 20% 11%;
+    --primary: 152 72% 40%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 152 35% 93%;
+    --secondary-foreground: 152 40% 22%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 8% 46%;
+    --accent: 152 30% 92%;
+    --accent-foreground: 222 20% 11%;
     --destructive: 0 72% 52%;
     --destructive-foreground: 0 0% 100%;
-    --success: 146 33% 46%;
-    --success-foreground: 60 33% 98%;
-    --border: 28 22% 88%;
-    --input: 28 22% 88%;
-    --ring: 143 22% 42%;
-    --radius: 1rem;
+    --success: 152 72% 40%;
+    --success-foreground: 0 0% 100%;
+    --border: 220 13% 90%;
+    --input: 220 13% 90%;
+    --ring: 152 72% 40%;
+    --radius: 0.875rem;
 
-    /* ── Landing dark palette (CSS props, not Tailwind vars) ── */
+    /* ── Landing dark palette ── */
     --space-950: #07080A;
     --space-900: #0E1014;
     --space-800: #161A20;
@@ -46,6 +43,30 @@
     --emerald-dim: rgba(29,185,122,0.12);
     --amber:     #F5A623;
     --violet:    #7C5CFC;
+  }
+
+  .dark {
+    --background: 222 24% 7%;
+    --foreground: 220 15% 90%;
+    --card: 222 20% 11%;
+    --card-foreground: 220 15% 90%;
+    --popover: 222 20% 11%;
+    --popover-foreground: 220 15% 90%;
+    --primary: 152 68% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 20% 17%;
+    --secondary-foreground: 220 15% 75%;
+    --muted: 222 20% 14%;
+    --muted-foreground: 220 10% 52%;
+    --accent: 222 20% 17%;
+    --accent-foreground: 220 15% 90%;
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 68% 48%;
+    --success-foreground: 0 0% 100%;
+    --border: 222 18% 18%;
+    --input: 222 18% 18%;
+    --ring: 152 68% 48%;
   }
 
   * {

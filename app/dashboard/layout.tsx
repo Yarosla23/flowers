@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 
 import { signOutAction } from "@/actions/auth";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
@@ -22,43 +23,43 @@ export default async function DashboardLayout({
   const hasFullAccess = hasFullAccessOverride(user.email);
 
   return (
-    <div className="min-h-screen bg-[#fffaf8]">
-      <div className="container py-6">
-        <div className="panel-muted mb-6 flex flex-wrap items-start justify-between gap-4 px-5 py-5">
-          <div className="space-y-2">
-            <p className="eyebrow-label">Панель магазина</p>
-            <h1 className="font-display text-3xl font-semibold leading-none sm:text-4xl">
+    <div className="min-h-screen bg-background">
+      {/* Top bar */}
+      <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
+        <div className="container flex h-14 items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">
               {profile?.name ?? user.email}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {membership?.shop?.name
-                ? `Текущий магазин: ${membership.shop.name}`
-                : "Завершите настройку магазина, чтобы открыть витрину и начать принимать заказы."}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {membership?.shop?.name ?? "Магазин не создан"}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 sm:gap-3">
-            {membership?.shop?.slug ? (
+          <div className="flex items-center gap-2">
+            {membership?.shop?.slug && (
               <Link
                 href={`/shop/${membership.shop.slug}`}
-                className={cn(buttonVariants({ variant: "outline" }), "min-h-10")}
+                target="_blank"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
               >
-                Открыть витрину
+                Витрина
+                <ExternalLink className="h-3.5 w-3.5" />
               </Link>
-            ) : null}
+            )}
             <form action={signOutAction}>
-              <Button variant="ghost" className="min-h-10">
-                Выйти
-              </Button>
+              <Button variant="ghost" size="sm">Выйти</Button>
             </form>
           </div>
         </div>
+      </header>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="container py-6">
+        <div className="grid items-start gap-5 lg:grid-cols-[220px_1fr]">
           <DashboardSidebar
             shopName={membership?.shop?.name}
             isSuperAdmin={profile?.isSuperAdmin || hasFullAccess}
           />
-          <div className="min-w-0">{children}</div>
+          <main className="min-w-0">{children}</main>
         </div>
       </div>
     </div>

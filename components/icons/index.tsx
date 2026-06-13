@@ -12,24 +12,23 @@ export {
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-function icon(paths: React.ReactNode) {
-  return function Icon({ className, ...props }: IconProps) {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        className={className}
-        {...props}
-      >
-        {paths}
-      </svg>
-    );
-  };
+function icon(paths: React.ReactNode): React.FC<IconProps> & { displayName?: string } {
+  const Icon: React.FC<IconProps> = ({ className, ...props }) => (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      {paths}
+    </svg>
+  );
+  return Icon;
 }
 
 // ── Telegram paper plane ─────────────────────────────────────────────────────

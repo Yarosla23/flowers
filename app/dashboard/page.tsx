@@ -68,13 +68,10 @@ export default async function DashboardOverviewPage() {
 
   return (
     <div className="grid gap-6">
-      <section className="panel-muted px-5 py-5">
-        <p className="eyebrow-label">Обзор</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold leading-none sm:text-4xl">Состояние магазина</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Быстрый срез по заказам, выручке и активности каталога.
-        </p>
-      </section>
+      <div>
+        <h1 className="font-display text-2xl font-semibold text-foreground">Состояние магазина</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Быстрый срез по заказам, выручке и активности каталога.</p>
+      </div>
 
       {subscription && effectiveStatus !== "active" && effectiveStatus !== "trialing" ? (
         <Card className="border-destructive/25 bg-destructive/5">
@@ -97,7 +94,7 @@ export default async function DashboardOverviewPage() {
             <CardTitle>Динамика за {analytics.periodDays} дней</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <div className="rounded-[1rem] border border-white/80 bg-white/76 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                 Выручка за период
               </p>
@@ -107,7 +104,7 @@ export default async function DashboardOverviewPage() {
               <p className={`text-sm ${revenueTrend.tone}`}>{revenueTrend.label}</p>
             </div>
 
-            <div className="rounded-[1rem] border border-white/80 bg-white/76 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                 Заказы за период
               </p>
@@ -115,7 +112,7 @@ export default async function DashboardOverviewPage() {
               <p className={`text-sm ${ordersTrend.tone}`}>{ordersTrend.label}</p>
             </div>
 
-            <div className="rounded-[1rem] border border-white/80 bg-white/76 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
                 Средний чек
               </p>
@@ -132,20 +129,20 @@ export default async function DashboardOverviewPage() {
             <CardTitle>Качество потока заказов</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
-            <div className="rounded-[1rem] border border-border/70 bg-white/82 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               Выполнено заказов: <span className="font-semibold">{completionRate}%</span>
             </div>
-            <div className="rounded-[1rem] border border-border/70 bg-white/82 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               Подтверждения в ожидании:{" "}
               <span className="font-semibold">{analytics.totals.pending}</span>
             </div>
-            <div className="rounded-[1rem] border border-border/70 bg-white/82 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               В доставке сейчас: <span className="font-semibold">{analytics.totals.inDelivery}</span>
             </div>
-            <div className="rounded-[1rem] border border-border/70 bg-white/82 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               Отменено: <span className="font-semibold">{analytics.totals.cancelled}</span>
             </div>
-            <div className="rounded-[1rem] border border-border/70 bg-white/82 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               Источник заказов: Telegram{" "}
               <span className="font-semibold">{analytics.sourceTotals.telegram}</span> / Ручные{" "}
               <span className="font-semibold">{analytics.sourceTotals.manual}</span>
@@ -174,9 +171,9 @@ export default async function DashboardOverviewPage() {
             return (
               <div key={day.key} className="grid grid-cols-[4.3rem_1fr_auto_auto] items-center gap-3">
                 <p className="text-sm text-muted-foreground">{day.label}</p>
-                <div className="h-2 rounded-full bg-secondary/70">
+                <div className="h-2 rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-primary/80"
+                    className="h-full rounded-full bg-primary"
                     style={{ width: `${safeWidthPercent}%` }}
                   />
                 </div>
@@ -196,14 +193,14 @@ export default async function DashboardOverviewPage() {
             <CardTitle>Фокус по заказам</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm text-foreground/85">
-            <div className="rounded-[1rem] border border-white/80 bg-white/76 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               В последних заказах ожидают подтверждения:{" "}
               <span className="font-semibold">{pendingRecentOrders}</span>
             </div>
-            <div className="rounded-[1rem] border border-white/80 bg-white/76 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               Сейчас в доставке: <span className="font-semibold">{inDeliveryRecentOrders}</span>
             </div>
-            <div className="rounded-[1rem] border border-white/80 bg-white/76 px-4 py-3">
+            <div className="rounded-[1rem] border border-border bg-muted/40 px-4 py-3">
               Завершено недавно: <span className="font-semibold">{completedRecentOrders}</span>
             </div>
             <Link href="/dashboard/orders" className="inline-flex items-center gap-2 font-semibold text-primary">
@@ -220,7 +217,7 @@ export default async function DashboardOverviewPage() {
           <CardContent className="grid gap-3 text-sm">
             <Link
               href="/dashboard/products/new"
-              className="flex items-center justify-between rounded-[1rem] border border-border/70 bg-white/78 px-4 py-3 transition hover:border-primary/30 hover:bg-accent/35"
+              className="flex items-center justify-between rounded-[1rem] border border-border bg-muted/40 px-4 py-3 transition hover:border-primary/30 hover:bg-accent"
             >
               <div className="flex items-center gap-3">
                 <PackagePlus className="h-4 w-4 text-primary" />
@@ -230,7 +227,7 @@ export default async function DashboardOverviewPage() {
             </Link>
             <Link
               href="/dashboard/orders"
-              className="flex items-center justify-between rounded-[1rem] border border-border/70 bg-white/78 px-4 py-3 transition hover:border-primary/30 hover:bg-accent/35"
+              className="flex items-center justify-between rounded-[1rem] border border-border bg-muted/40 px-4 py-3 transition hover:border-primary/30 hover:bg-accent"
             >
               <div className="flex items-center gap-3">
                 <Truck className="h-4 w-4 text-primary" />
@@ -240,7 +237,7 @@ export default async function DashboardOverviewPage() {
             </Link>
             <Link
               href="/dashboard/settings"
-              className="flex items-center justify-between rounded-[1rem] border border-border/70 bg-white/78 px-4 py-3 transition hover:border-primary/30 hover:bg-accent/35"
+              className="flex items-center justify-between rounded-[1rem] border border-border bg-muted/40 px-4 py-3 transition hover:border-primary/30 hover:bg-accent"
             >
               <div className="flex items-center gap-3">
                 <Settings2 className="h-4 w-4 text-primary" />
@@ -269,7 +266,7 @@ export default async function DashboardOverviewPage() {
             <>
               <div className="grid gap-3 md:hidden">
                 {orders.map((order) => (
-                  <div key={order.id} className="panel-muted grid gap-2 p-4">
+                  <div key={order.id} className="grid gap-2 rounded-[1.2rem] border border-border bg-muted/30 p-4">
                     <div className="flex items-center justify-between gap-3">
                       <p className="font-medium">#{order.orderNumber}</p>
                       <OrderStatusBadge status={order.status} />
@@ -308,7 +305,7 @@ export default async function DashboardOverviewPage() {
               </div>
             </>
           ) : (
-            <div className="rounded-[1.2rem] border border-dashed border-border bg-white/82 px-4 py-8 text-center">
+            <div className="rounded-[1.2rem] border border-dashed border-border bg-muted/30 px-4 py-8 text-center">
               <p className="text-sm font-semibold">Пока нет заказов</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Когда клиенты начнут оформлять покупки, здесь появится их список.

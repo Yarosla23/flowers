@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Витрина — Tech Stack</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #090C12;
+    color: #E2E8F0;
+    padding: 56px 48px 72px;
+    min-height: 100vh;
+  }
+
+  /* ── Header ─────────────────────────────────────────────── */
+  .header {
+    max-width: 1100px;
+    margin: 0 auto 52px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .header-left h1 {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #F1F5F9;
+  }
+  .header-left p {
+    margin-top: 6px;
+    font-size: 14px;
+    color: #64748B;
+  }
+  .header-badge {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #1DB97A;
+    background: rgba(29,185,122,0.1);
+    border: 1px solid rgba(29,185,122,0.25);
+    border-radius: 999px;
+    padding: 6px 14px;
+    white-space: nowrap;
+  }
+
+  /* ── Main grid ──────────────────────────────────────────── */
+  .grid {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 0.85fr;
+    grid-template-rows: auto auto;
+    gap: 16px;
+  }
+
+  /* ── Card base ──────────────────────────────────────────── */
+  .card {
+    border-radius: 20px;
+    padding: 28px 28px 24px;
+    border: 1px solid;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+  }
+
+  /* ── Card header ────────────────────────────────────────── */
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #F1F5F9;
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+  .card-sub {
+    font-size: 12px;
+    color: #64748B;
+    margin-top: 4px;
+  }
+  .card-layer {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ── Tech pill list ─────────────────────────────────────── */
+  .techs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 20px;
+  }
+  .tech {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: -0.01em;
+  }
+
+  /* ── Feature list ───────────────────────────────────────── */
+  .features {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .feature {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12.5px;
+    color: #94A3B8;
+    line-height: 1.5;
+  }
+  .feature-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    margin-top: 6px;
+    flex-shrink: 0;
+  }
+
+  /* ── Divider ────────────────────────────────────────────── */
+  .card-divider {
+    height: 1px;
+    margin: 18px 0;
+    opacity: 0.4;
+  }
+
+  /* ─────────────────────────────────────────────────────────
+     CARD THEMES
+  ───────────────────────────────────────────────────────── */
+
+  /* Frontend */
+  .c-frontend {
+    background: linear-gradient(140deg, #0F172A 0%, #0D1B2A 100%);
+    border-color: #1E3A5F;
+    grid-row: span 1;
+  }
+  .c-frontend::before { background: radial-gradient(ellipse at 0% 0%, rgba(96,165,250,0.07) 0%, transparent 60%); }
+  .c-frontend .card-layer { background: rgba(96,165,250,0.12); color: #60A5FA; border: 1px solid rgba(96,165,250,0.2); }
+  .c-frontend .card-icon  { background: rgba(96,165,250,0.1); }
+  .c-frontend .tech       { background: rgba(96,165,250,0.06); border-color: rgba(96,165,250,0.18); color: #93C5FD; }
+  .c-frontend .feature-dot{ background: #60A5FA; }
+  .c-frontend .card-divider{ background: #1E3A5F; }
+
+  /* Backend (Next.js Actions) */
+  .c-backend {
+    background: linear-gradient(140deg, #0C1F14 0%, #091A0F 100%);
+    border-color: #1A3828;
+    grid-row: span 1;
+  }
+  .c-backend::before { background: radial-gradient(ellipse at 100% 0%, rgba(29,185,122,0.08) 0%, transparent 55%); }
+  .c-backend .card-layer { background: rgba(29,185,122,0.12); color: #1DB97A; border: 1px solid rgba(29,185,122,0.2); }
+  .c-backend .card-icon  { background: rgba(29,185,122,0.1); }
+  .c-backend .tech       { background: rgba(29,185,122,0.06); border-color: rgba(29,185,122,0.18); color: #4ADE80; }
+  .c-backend .feature-dot{ background: #1DB97A; }
+  .c-backend .card-divider{ background: #1A3828; }
+
+  /* Python service */
+  .c-python {
+    background: linear-gradient(140deg, #1A1420 0%, #120E1A 100%);
+    border-color: #2D1F45;
+    grid-row: span 1;
+  }
+  .c-python::before { background: radial-gradient(ellipse at 50% 0%, rgba(167,139,250,0.08) 0%, transparent 55%); }
+  .c-python .card-layer { background: rgba(167,139,250,0.12); color: #A78BFA; border: 1px solid rgba(167,139,250,0.2); }
+  .c-python .card-icon  { background: rgba(167,139,250,0.1); }
+  .c-python .tech       { background: rgba(167,139,250,0.06); border-color: rgba(167,139,250,0.18); color: #C4B5FD; }
+  .c-python .feature-dot{ background: #A78BFA; }
+  .c-python .card-divider{ background: #2D1F45; }
+
+  /* Database */
+  .c-db {
+    background: linear-gradient(140deg, #1A1200 0%, #130E00 100%);
+    border-color: #3D2E00;
+  }
+  .c-db::before { background: radial-gradient(ellipse at 0% 100%, rgba(245,166,35,0.07) 0%, transparent 55%); }
+  .c-db .card-layer { background: rgba(245,166,35,0.12); color: #F5A623; border: 1px solid rgba(245,166,35,0.2); }
+  .c-db .card-icon  { background: rgba(245,166,35,0.1); }
+  .c-db .tech       { background: rgba(245,166,35,0.06); border-color: rgba(245,166,35,0.2); color: #FCD34D; }
+  .c-db .feature-dot{ background: #F5A623; }
+  .c-db .card-divider{ background: #3D2E00; }
+
+  /* Auth */
+  .c-auth {
+    background: linear-gradient(140deg, #0F1620 0%, #0A111A 100%);
+    border-color: #1A2D40;
+  }
+  .c-auth::before { background: radial-gradient(ellipse at 100% 100%, rgba(56,189,248,0.07) 0%, transparent 55%); }
+  .c-auth .card-layer { background: rgba(56,189,248,0.1); color: #38BDF8; border: 1px solid rgba(56,189,248,0.18); }
+  .c-auth .card-icon  { background: rgba(56,189,248,0.1); }
+  .c-auth .tech       { background: rgba(56,189,248,0.06); border-color: rgba(56,189,248,0.16); color: #7DD3FC; }
+  .c-auth .feature-dot{ background: #38BDF8; }
+  .c-auth .card-divider{ background: #1A2D40; }
+
+  /* External */
+  .c-external {
+    background: linear-gradient(140deg, #1A0F1A 0%, #130A13 100%);
+    border-color: #3A1A3A;
+  }
+  .c-external::before { background: radial-gradient(ellipse at 50% 100%, rgba(236,72,153,0.06) 0%, transparent 55%); }
+  .c-external .card-layer { background: rgba(236,72,153,0.1); color: #F472B6; border: 1px solid rgba(236,72,153,0.18); }
+  .c-external .card-icon  { background: rgba(236,72,153,0.1); }
+  .c-external .tech       { background: rgba(236,72,153,0.06); border-color: rgba(236,72,153,0.16); color: #F9A8D4; }
+  .c-external .feature-dot{ background: #F472B6; }
+  .c-external .card-divider{ background: #3A1A3A; }
+
+  /* ── Arrow connectors ───────────────────────────────────── */
+  .connectors {
+    max-width: 1100px;
+    margin: 0 auto;
+    position: relative;
+    height: 32px;
+  }
+  .conn-row {
+    display: flex;
+    justify-content: space-around;
+    padding: 0 60px;
+    height: 100%;
+    align-items: center;
+  }
+  .conn-arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    opacity: 0.5;
+  }
+  .conn-line { width: 1px; height: 12px; background: #1DB97A; }
+  .conn-head {
+    width: 0; height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #1DB97A;
+  }
+  .conn-label {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #334155;
+    margin-top: 2px;
+  }
+
+  /* ── Bottom row label ───────────────────────────────────── */
+  .row-label {
+    max-width: 1100px;
+    margin: 0 auto 12px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .row-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #1E293B;
+  }
+
+  /* ── Version badge ──────────────────────────────────────── */
+  .ver {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: #475569;
+    margin-top: 3px;
+  }
+
+  /* ── Schema section label ───────────────────────────────── */
+  .schema-grid {
+    max-width: 1100px;
+    margin: 16px auto 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+
+  /* ── Footnote ───────────────────────────────────────────── */
+  .footnote {
+    max-width: 1100px;
+    margin: 40px auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .fn-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: #475569;
+  }
+  .fn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <h1>Витрина — Tech Stack</h1>
+    <p>Архитектура приложения по слоям и технологиям</p>
+  </div>
+  <div class="header-badge">Production Stack</div>
+</div>
+
+<!-- Row label -->
+<div class="row-label">основное приложение</div>
+
+<!-- Main cards grid -->
+<div class="grid">
+
+  <!-- ① Frontend -->
+  <div class="card c-frontend">
+    <div class="card-head">
+      <div>
+        <div class="card-icon">⚛️</div>
+        <div class="card-title" style="margin-top:10px">Frontend</div>
+        <div class="card-sub">React UI — лендинг, дашборд, витрина</div>
+        <div class="ver">Next.js 16 · React 19</div>
+      </div>
+      <div class="card-layer">UI Layer</div>
+    </div>
+
+    <div class="techs">
+      <span class="tech">Next.js 16</span>
+      <span class="tech">React 19</span>
+      <span class="tech">TypeScript 5.9</span>
+      <span class="tech">Tailwind 3.4</span>
+      <span class="tech">Framer Motion 12</span>
+      <span class="tech">GSAP 3.15</span>
+      <span class="tech">Lenis 1.3</span>
+      <span class="tech">Lucide React</span>
+      <span class="tech">React Hook Form</span>
+      <span class="tech">Zod</span>
+      <span class="tech">Sonner</span>
+    </div>
+
+    <div class="card-divider"></div>
+
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div>Лендинг — Hero, ScrollStory (600vh), FeaturesScroll, HowItWorks, FAQ, тарифы</div>
+      <div class="feature"><div class="feature-dot"></div>Дашборд — управление товарами, заказами, настройками, биллингом</div>
+      <div class="feature"><div class="feature-dot"></div>Витрина — публичный каталог, корзина (localStorage), Telegram WebApp</div>
+      <div class="feature"><div class="feature-dot"></div>Тёмная / светлая тема через next-themes + CSS переменные</div>
+    </div>
+  </div>
+
+  <!-- ② Backend (Next.js) -->
+  <div class="card c-backend">
+    <div class="card-head">
+      <div>
+        <div class="card-icon">⚡</div>
+        <div class="card-title" style="margin-top:10px">Backend</div>
+        <div class="card-sub">Server Actions + API Routes</div>
+        <div class="ver">Next.js App Router · Edge + Node.js</div>
+      </div>
+      <div class="card-layer">API Layer</div>
+    </div>
+
+    <div class="techs">
+      <span class="tech">Server Actions</span>
+      <span class="tech">API Routes</span>
+      <span class="tech">Prisma 6.9</span>
+      <span class="tech">PostgreSQL 16</span>
+      <span class="tech">bcryptjs</span>
+      <span class="tech">Nodemailer</span>
+      <span class="tech">Zod</span>
+    </div>
+
+    <div class="card-divider"></div>
+
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div>Server Actions — весь CRUD (товары, заказы, настройки, биллинг)</div>
+      <div class="feature"><div class="feature-dot"></div>API Routes — webhook Stripe / ЮKassa, upload Cloudinary, оформление заказа</div>
+      <div class="feature"><div class="feature-dot"></div>Middleware (proxy.ts) — защита /dashboard, Edge Runtime</div>
+      <div class="feature"><div class="feature-dot"></div>Rate limiting, валидация на каждом action</div>
+    </div>
+  </div>
+
+  <!-- ③ Python service -->
+  <div class="card c-python">
+    <div class="card-head">
+      <div>
+        <div class="card-icon">🐍</div>
+        <div class="card-title" style="margin-top:10px">Python API</div>
+        <div class="card-sub">Экспериментальный сервис</div>
+        <div class="ver">FastAPI · Python 3.10 · порт 8000</div>
+      </div>
+      <div class="card-layer">Microservice</div>
+    </div>
+
+    <div class="techs">
+      <span class="tech">FastAPI</span>
+      <span class="tech">Uvicorn</span>
+      <span class="tech">Pydantic v2</span>
+      <span class="tech">SQLAlchemy</span>
+      <span class="tech">Alembic</span>
+      <span class="tech">python-jose</span>
+      <span class="tech">passlib</span>
+    </div>
+
+    <div class="card-divider"></div>
+
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div>Альтернативная реализация бэкенда на Python</div>
+      <div class="feature"><div class="feature-dot"></div>Не используется в основном деплое</div>
+      <div class="feature"><div class="feature-dot"></div>Swagger UI: localhost:8000/docs</div>
+      <div class="feature"><div class="feature-dot"></div>services/python-api/ — отдельная папка и окружение</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Arrow row -->
+<div class="connectors" style="margin-top:4px">
+  <div class="conn-row">
+    <div class="conn-arrow"><div class="conn-line"></div><div class="conn-head"></div><div class="conn-label">Prisma ORM</div></div>
+    <div class="conn-arrow"><div class="conn-line"></div><div class="conn-head"></div><div class="conn-label">Prisma ORM</div></div>
+    <div class="conn-arrow"><div class="conn-line"></div><div class="conn-head"></div><div class="conn-label">SQLAlchemy</div></div>
+  </div>
+</div>
+
+<!-- Row label -->
+<div class="row-label">инфраструктура и сервисы</div>
+
+<!-- Bottom schema grid -->
+<div class="schema-grid">
+
+  <!-- Database -->
+  <div class="card c-db">
+    <div class="card-head">
+      <div>
+        <div class="card-icon">🗄️</div>
+        <div class="card-title" style="margin-top:10px">База данных</div>
+        <div class="card-sub">PostgreSQL + Prisma ORM</div>
+        <div class="ver">PostgreSQL 16 · Prisma 6.9</div>
+      </div>
+      <div class="card-layer">Database</div>
+    </div>
+
+    <div class="techs">
+      <span class="tech">PostgreSQL 16</span>
+      <span class="tech">Prisma 6.9</span>
+      <span class="tech">Docker</span>
+    </div>
+
+    <div class="card-divider"></div>
+
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div><strong style="color:#94A3B8">14 моделей:</strong> User, Shop, Product, Category, Order, OrderItem, Customer, Subscription, ShopMembership...</div>
+      <div class="feature"><div class="feature-dot"></div>Миграции через Prisma Migrate</div>
+      <div class="feature"><div class="feature-dot"></div>Docker Compose для локального запуска</div>
+    </div>
+  </div>
+
+  <!-- Auth -->
+  <div class="card c-auth">
+    <div class="card-head">
+      <div>
+        <div class="card-icon">🔐</div>
+        <div class="card-title" style="margin-top:10px">Auth</div>
+        <div class="card-sub">NextAuth.js v5 + JWT</div>
+        <div class="ver">next-auth 5.0-beta · @auth/prisma-adapter</div>
+      </div>
+      <div class="card-layer">Auth</div>
+    </div>
+
+    <div class="techs">
+      <span class="tech">NextAuth v5</span>
+      <span class="tech">@auth/prisma-adapter</span>
+      <span class="tech">JWT</span>
+      <span class="tech">bcryptjs</span>
+    </div>
+
+    <div class="card-divider"></div>
+
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div>Email + пароль через Credentials provider</div>
+      <div class="feature"><div class="feature-dot"></div>Сессии в JWT (cookie), адаптер сохраняет в PostgreSQL</div>
+      <div class="feature"><div class="feature-dot"></div>auth.config.ts — Edge-совместимая конфиг без Prisma</div>
+      <div class="feature"><div class="feature-dot"></div>Сброс пароля через email (Nodemailer)</div>
+    </div>
+  </div>
+
+  <!-- External services -->
+  <div class="card c-external">
+    <div class="card-head">
+      <div>
+        <div class="card-icon">🔌</div>
+        <div class="card-title" style="margin-top:10px">Внешние сервисы</div>
+        <div class="card-sub">Платежи, медиа, уведомления</div>
+      </div>
+      <div class="card-layer">Integrations</div>
+    </div>
+
+    <div class="techs">
+      <span class="tech">Stripe</span>
+      <span class="tech">ЮKassa</span>
+      <span class="tech">Telegram Bot API</span>
+      <span class="tech">Cloudinary</span>
+      <span class="tech">Nodemailer</span>
+    </div>
+
+    <div class="card-divider"></div>
+
+    <div class="features">
+      <div class="feature"><div class="feature-dot"></div><strong style="color:#94A3B8">Stripe / ЮKassa</strong> — подписки, webhook обновляет статус</div>
+      <div class="feature"><div class="feature-dot"></div><strong style="color:#94A3B8">Telegram Bot</strong> — уведомления о новых заказах владельцу</div>
+      <div class="feature"><div class="feature-dot"></div><strong style="color:#94A3B8">Cloudinary</strong> — CDN хранение фото товаров</div>
+      <div class="feature"><div class="feature-dot"></div><strong style="color:#94A3B8">Nodemailer</strong> — письма сброса пароля</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Legend -->
+<div class="footnote">
+  <div class="fn-item"><div class="fn-dot" style="background:#60A5FA"></div>Frontend / UI</div>
+  <div class="fn-item"><div class="fn-dot" style="background:#1DB97A"></div>Backend / API</div>
+  <div class="fn-item"><div class="fn-dot" style="background:#A78BFA"></div>Python микросервис</div>
+  <div class="fn-item"><div class="fn-dot" style="background:#F5A623"></div>База данных</div>
+  <div class="fn-item"><div class="fn-dot" style="background:#38BDF8"></div>Аутентификация</div>
+  <div class="fn-item"><div class="fn-dot" style="background:#F472B6"></div>Внешние интеграции</div>
+</div>
+
+</body>
+</html>

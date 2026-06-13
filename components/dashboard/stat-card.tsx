@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 
 export function StatCard({
   label,
@@ -10,14 +10,12 @@ export function StatCard({
   helper?: string;
 }) {
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="pb-2">
-        <p className="eyebrow-label">{label}</p>
-        <CardTitle className="text-3xl sm:text-[2.2rem]">{value}</CardTitle>
-      </CardHeader>
-      {helper ? (
-        <CardContent className="pt-0 text-sm text-muted-foreground">{helper}</CardContent>
-      ) : null}
+    <Card>
+      <CardContent className="p-5">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="mt-2 font-display text-3xl font-semibold tracking-tight text-foreground">{value}</p>
+        {helper && <p className="mt-1 text-xs text-muted-foreground">{helper}</p>}
+      </CardContent>
     </Card>
   );
 }

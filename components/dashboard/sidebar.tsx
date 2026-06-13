@@ -2,9 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-import { dashboardNavigation } from "@/lib/constants";
+import {
+  BarChart3,
+  CreditCard,
+  LayoutDashboard,
+  Package,
+  Settings,
+  ShieldAlert,
+  ShoppingCart,
+  Tag,
+  Users,
+} from "lucide-react";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
+
+const NAV = [
+  { href: "/dashboard",             label: "Обзор",      Icon: LayoutDashboard },
+  { href: "/dashboard/products",    label: "Товары",     Icon: Package },
+  { href: "/dashboard/categories",  label: "Категории",  Icon: Tag },
+  { href: "/dashboard/orders",      label: "Заказы",     Icon: ShoppingCart },
+  { href: "/dashboard/customers",   label: "Клиенты",    Icon: Users },
+  { href: "/dashboard/billing",     label: "Подписка",   Icon: CreditCard },
+  { href: "/dashboard/settings",    label: "Настройки",  Icon: Settings },
+];
 
 export function DashboardSidebar({
   shopName,
@@ -13,47 +33,58 @@ export function DashboardSidebar({
   shopName?: string;
   isSuperAdmin?: boolean;
 }) {
-  const currentPath = usePathname();
+  const path = usePathname();
 
   return (
-    <aside className="w-full overflow-hidden rounded-[1.75rem] border border-white/75 bg-white/92 p-5 shadow-bloom lg:sticky lg:top-24 lg:w-72">
-      <div className="mb-7 space-y-1">
-        <p className="font-display text-[2rem] font-semibold leading-none">FlowerSaaS</p>
-        <p className="text-sm leading-6 text-muted-foreground">
-          {shopName ?? "Создайте свой первый магазин"}
-        </p>
+    <aside className="flex w-full flex-col gap-1 overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-sm lg:sticky lg:top-24">
+      {/* Logo + shop name */}
+      <div className="mb-3 flex items-center justify-between gap-2 px-2 pt-1">
+        <div className="min-w-0">
+          <p className="truncate font-display text-lg font-semibold leading-tight text-foreground">
+            Витрина
+          </p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {shopName ?? "Нет магазина"}
+          </p>
+        </div>
+        <ThemeToggle />
       </div>
 
-      <p className="eyebrow-label mb-3">Разделы</p>
-      <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:grid lg:overflow-visible lg:px-0 lg:pb-0">
-        {dashboardNavigation.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "shrink-0 whitespace-nowrap rounded-2xl px-4 py-3 text-sm font-medium transition lg:whitespace-normal",
-              currentPath === item.href || currentPath.startsWith(`${item.href}/`)
-                ? "bg-secondary/80 text-foreground shadow-[inset_0_0_0_1px_rgba(126,166,117,0.24)]"
-                : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
-            )}
-          >
-            {item.label}
-          </Link>
-        ))}
+      {/* Nav */}
+      <nav className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+        {NAV.map(({ href, label, Icon }) => {
+          const active = path === href || (href !== "/dashboard" && path.startsWith(href + "/"));
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                active
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-primary" : "text-muted-foreground/70")} />
+              <span className="hidden lg:inline">{label}</span>
+            </Link>
+          );
+        })}
 
-        {isSuperAdmin ? (
+        {isSuperAdmin && (
           <Link
             href="/dashboard/admin"
             className={cn(
-              "shrink-0 whitespace-nowrap rounded-2xl px-4 py-3 text-sm font-medium transition lg:whitespace-normal",
-              currentPath === "/dashboard/admin"
-                ? "bg-secondary/80 text-foreground shadow-[inset_0_0_0_1px_rgba(126,166,117,0.24)]"
-                : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
+              "flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+              path === "/dashboard/admin"
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
-            Админка платформы
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span className="hidden lg:inline">Платформа</span>
           </Link>
-        ) : null}
+        )}
       </nav>
     </aside>
   );
