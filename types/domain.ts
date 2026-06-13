@@ -1,16 +1,30 @@
-import type { Database } from "@/types/database";
+import type {
+  Category,
+  Customer,
+  Order,
+  OrderItem,
+  Product,
+  Shop,
+  ShopSettings,
+  ShopUser,
+  Subscription,
+  User,
+} from "@prisma/client";
 
-export type Json = Database["public"]["Tables"]["shops"]["Row"]["delivery_zones"];
-export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
-export type Shop = Database["public"]["Tables"]["shops"]["Row"];
-export type ShopUser = Database["public"]["Tables"]["shop_users"]["Row"];
-export type Category = Database["public"]["Tables"]["categories"]["Row"];
-export type Product = Database["public"]["Tables"]["products"]["Row"];
-export type Customer = Database["public"]["Tables"]["customers"]["Row"];
-export type Order = Database["public"]["Tables"]["orders"]["Row"];
-export type OrderItem = Database["public"]["Tables"]["order_items"]["Row"];
-export type Subscription = Database["public"]["Tables"]["subscriptions"]["Row"];
-export type ShopSettings = Database["public"]["Tables"]["shop_settings"]["Row"];
+export type { Category, Customer, Order, OrderItem, Product, Shop, ShopSettings, ShopUser, Subscription, User };
+
+export type Json = unknown;
+
+export type OrderStatus = "pending" | "confirmed" | "in_delivery" | "completed" | "cancelled";
+
+export type Profile = {
+  id: string;
+  name: string | null;
+  image: string | null;
+  isSuperAdmin: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 export type ProductWithCategory = Product & {
   category: Pick<Category, "id" | "title" | "slug"> | null;
@@ -18,14 +32,61 @@ export type ProductWithCategory = Product & {
 
 export type OrderWithRelations = Order & {
   customer: Customer | null;
-  order_items: Array<
+  orderItems: Array<
     OrderItem & {
-      product: Pick<Product, "id" | "title" | "slug" | "image_url"> | null;
+      product: Pick<Product, "id" | "title" | "slug" | "imageUrl"> | null;
     }
   >;
 };
 
+export type DashboardOrder = Omit<
+  Pick<Order, "id" | "orderNumber" | "status" | "currency" | "total" | "deliveryName" | "deliveryPhone" | "deliveryAddress" | "deliveryNote" | "deliveryAt" | "createdAt">,
+  "status"
+> & {
+  status: OrderStatus;
+  orderItems: Array<Pick<OrderItem, "id" | "title" | "quantity">>;
+};
+
+export type DashboardRecentOrder = Omit<
+  Pick<Order, "id" | "orderNumber" | "status" | "currency" | "total" | "deliveryName">,
+  "status"
+> & { status: OrderStatus };
+
+export type DashboardAnalyticsDay = {
+  key: string;
+  label: string;
+  orders: number;
+  revenue: number;
+};
+
+export type DashboardOrderAnalytics = {
+  periodDays: number;
+  currency: string;
+  days: DashboardAnalyticsDay[];
+  totals: {
+    orders: number;
+    revenue: number;
+    completed: number;
+    pending: number;
+    cancelled: number;
+    inDelivery: number;
+    confirmed: number;
+  };
+  previousTotals: {
+    orders: number;
+    revenue: number;
+  };
+  sourceTotals: {
+    telegram: number;
+    manual: number;
+  };
+  averageCheck: number;
+  previousAverageCheck: number;
+  bestDay: DashboardAnalyticsDay | null;
+  worstDay: DashboardAnalyticsDay | null;
+};
+
 export type ShopWithSettings = Shop & {
-  shop_settings: ShopSettings | null;
-  subscriptions: Subscription | null;
+  settings: ShopSettings | null;
+  subscription: Subscription | null;
 };

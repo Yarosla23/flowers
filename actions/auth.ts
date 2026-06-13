@@ -1,11 +1,23 @@
 "use server";
 
+import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
 
+import { signIn, signOut } from "@/auth";
 import type { ActionState } from "@/actions/shared";
 import { getAuthErrorMessage } from "@/lib/auth-error-message";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { loginSchema, magicLinkSchema, registerSchema } from "@/lib/validators/auth";
+import { prisma } from "@/lib/prisma";
+import { sendPasswordResetEmail } from "@/lib/email";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  magicLinkSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/validators/auth";
 
 export async function loginAction(
   _prevState: ActionState,
@@ -20,17 +32,23 @@ export async function loginAction(
     return { error: parsed.error.issues[0]?.message ?? "Проверьте email и пароль." };
   }
 
-  const supabase = await getSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: parsed.data.email,
-    password: parsed.data.password,
-  });
+  try {
+    await signIn("credentials", {
+      email: parsed.data.email,
+      password: parsed.data.password,
+      redirectTo: "/dashboard",
+    });
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
 
-  if (error) {
-    return { error: getAuthErrorMessage(error.message) };
+    if (error instanceof AuthError) {
+      return { error: getAuthErrorMessage(error.type) };
+    }
+
+    return { error: "Не удалось войти. Попробуйте позже." };
   }
 
-  redirect("/dashboard");
+  return {};
 }
 
 export async function sendMagicLinkAction(
@@ -45,19 +63,36 @@ export async function sendMagicLinkAction(
     return { error: parsed.error.issues[0]?.message ?? "Введите корректный email." };
   }
 
-  const supabase = await getSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: parsed.data.email,
-    options: {
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
-    },
+  const user = await prisma.user.findUnique({
+    where: { email: parsed.data.email },
+    select: { id: true },
   });
 
-  if (error) {
-    return { error: getAuthErrorMessage(error.message) };
+  if (!user) {
+    return {
+      success:
+        "Если этот email зарегистрирован, вы получите письмо для входа.",
+    };
   }
 
-  return { success: "Магическая ссылка отправлена. Проверьте почту и откройте письмо в течение часа." };
+  const token = crypto.randomBytes(32).toString("hex");
+  const expires = new Date(Date.now() + 60 * 60 * 1000);
+
+  await prisma.passwordResetToken.deleteMany({ where: { email: parsed.data.email } });
+  await prisma.passwordResetToken.create({
+    data: { email: parsed.data.email, token, expires },
+  });
+
+  try {
+    await sendPasswordResetEmail(parsed.data.email, token);
+  } catch {
+    return { error: "Не удалось отправить письмо. Проверьте настройки SMTP." };
+  }
+
+  return {
+    success:
+      "Ссылка для входа отправлена. Проверьте почту и откройте письмо в течение часа.",
+  };
 }
 
 export async function registerAction(
@@ -75,37 +110,121 @@ export async function registerAction(
     return { error: parsed.error.issues[0]?.message ?? "Проверьте данные регистрации." };
   }
 
-  const supabase = await getSupabaseServerClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: {
-        full_name: parsed.data.fullName,
-      },
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
+  const existing = await prisma.user.findUnique({
+    where: { email: parsed.data.email },
+    select: { id: true },
+  });
+
+  if (existing) {
+    return { error: "Пользователь с таким email уже существует." };
+  }
+
+  const hashedPassword = await bcrypt.hash(parsed.data.password, 12);
+
+  await prisma.user.create({
+    data: {
+      name: parsed.data.fullName,
+      email: parsed.data.email,
+      hashedPassword,
     },
   });
 
-  if (error) {
-    return { error: getAuthErrorMessage(error.message) };
+  try {
+    await signIn("credentials", {
+      email: parsed.data.email,
+      password: parsed.data.password,
+      redirectTo: "/dashboard/onboarding",
+    });
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    redirect("/login");
   }
 
-  if (data.user) {
-    await supabase.from("profiles").upsert({
-      id: data.user.id,
-      full_name: parsed.data.fullName,
-    });
+  return {};
+}
+
+export async function forgotPasswordAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = forgotPasswordSchema.safeParse({
+    email: formData.get("email"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Введите корректный email." };
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: parsed.data.email },
+    select: { id: true },
+  });
+
+  if (!user) {
+    return {
+      success:
+        "Если этот email зарегистрирован, вы получите письмо для восстановления.",
+    };
+  }
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const expires = new Date(Date.now() + 60 * 60 * 1000);
+
+  await prisma.passwordResetToken.deleteMany({ where: { email: parsed.data.email } });
+  await prisma.passwordResetToken.create({
+    data: { email: parsed.data.email, token, expires },
+  });
+
+  try {
+    await sendPasswordResetEmail(parsed.data.email, token);
+  } catch {
+    return { error: "Не удалось отправить письмо. Проверьте настройки SMTP." };
   }
 
   return {
     success:
-      "Аккаунт создан. Подтвердите email и продолжите настройку магазина.",
+      "Письмо для восстановления отправлено. Проверьте почту и перейдите по ссылке из письма.",
   };
 }
 
+export async function resetPasswordAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = resetPasswordSchema.safeParse({
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Проверьте введённый пароль." };
+  }
+
+  const token = formData.get("token");
+  if (typeof token !== "string" || !token) {
+    return { error: "Недействительная ссылка для сброса пароля." };
+  }
+
+  const resetToken = await prisma.passwordResetToken.findUnique({
+    where: { token },
+  });
+
+  if (!resetToken || resetToken.expires < new Date()) {
+    return { error: "Ссылка для сброса пароля устарела или недействительна." };
+  }
+
+  const hashedPassword = await bcrypt.hash(parsed.data.password, 12);
+
+  await prisma.user.update({
+    where: { email: resetToken.email },
+    data: { hashedPassword },
+  });
+
+  await prisma.passwordResetToken.delete({ where: { token } });
+
+  redirect("/login");
+}
+
 export async function signOutAction() {
-  const supabase = await getSupabaseServerClient();
-  await supabase.auth.signOut();
-  redirect("/");
+  await signOut({ redirectTo: "/" });
 }

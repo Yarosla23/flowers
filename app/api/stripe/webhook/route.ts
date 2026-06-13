@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
+import { prisma } from "@/lib/prisma";
 import { getStripeClient } from "@/lib/stripe";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 function mapStripeStatus(status: Stripe.Subscription.Status) {
   switch (status) {
@@ -23,13 +23,15 @@ function getInvoiceSubscriptionId(invoice: Stripe.Invoice) {
   const value = (invoice as Stripe.Invoice & {
     subscription?: string | Stripe.Subscription | null;
   }).subscription;
-
   return typeof value === "string" ? value : null;
 }
 
 export async function POST(request: Request) {
-  const signature = request.headers.get("stripe-signature");
+  if (!process.env.STRIPE_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: "Не задан STRIPE_WEBHOOK_SECRET." }, { status: 503 });
+  }
 
+  const signature = request.headers.get("stripe-signature");
   if (!signature) {
     return NextResponse.json({ error: "Отсутствует подпись Stripe." }, { status: 400 });
   }
@@ -39,19 +41,13 @@ export async function POST(request: Request) {
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(
-      body,
-      signature,
-      process.env.STRIPE_WEBHOOK_SECRET!,
-    );
+    event = stripe.webhooks.constructEvent(body, signature, process.env.STRIPE_WEBHOOK_SECRET);
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Не удалось проверить webhook." },
       { status: 400 },
     );
   }
-
-  const supabase = getSupabaseAdminClient();
 
   switch (event.type) {
     case "checkout.session.completed": {
@@ -60,16 +56,16 @@ export async function POST(request: Request) {
       const plan = session.metadata?.plan as "starter" | "pro" | "business" | undefined;
 
       if (shopId && plan) {
-        await supabase
-          .from("subscriptions")
-          .update({
-            stripe_customer_id: typeof session.customer === "string" ? session.customer : null,
-            stripe_subscription_id:
-              typeof session.subscription === "string" ? session.subscription : null,
+        await prisma.subscription.updateMany({
+          where: { shopId },
+          data: {
+            stripeCustomerId: typeof session.customer === "string" ? session.customer : undefined,
+            stripeSubscriptionId:
+              typeof session.subscription === "string" ? session.subscription : undefined,
             status: "active",
             plan,
-          })
-          .eq("shop_id", shopId);
+          },
+        });
       }
       break;
     }
@@ -77,32 +73,32 @@ export async function POST(request: Request) {
     case "customer.subscription.deleted": {
       const subscription = event.data.object as Stripe.Subscription;
       const firstItem = subscription.items.data[0];
-      await supabase
-        .from("subscriptions")
-        .update({
+      await prisma.subscription.updateMany({
+        where: { stripeSubscriptionId: subscription.id },
+        data: {
           status:
             event.type === "customer.subscription.deleted"
               ? "canceled"
               : mapStripeStatus(subscription.status),
-          current_period_start: firstItem?.current_period_start
-            ? new Date(firstItem.current_period_start * 1000).toISOString()
-            : null,
-          current_period_end: firstItem?.current_period_end
-            ? new Date(firstItem.current_period_end * 1000).toISOString()
-            : null,
-          cancel_at_period_end: subscription.cancel_at_period_end,
-        })
-        .eq("stripe_subscription_id", subscription.id);
+          currentPeriodStart: firstItem?.current_period_start
+            ? new Date(firstItem.current_period_start * 1000)
+            : undefined,
+          currentPeriodEnd: firstItem?.current_period_end
+            ? new Date(firstItem.current_period_end * 1000)
+            : undefined,
+          cancelAtPeriodEnd: subscription.cancel_at_period_end,
+        },
+      });
       break;
     }
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
       const subscriptionId = getInvoiceSubscriptionId(invoice);
       if (subscriptionId) {
-        await supabase
-          .from("subscriptions")
-          .update({ status: "past_due" })
-          .eq("stripe_subscription_id", subscriptionId);
+        await prisma.subscription.updateMany({
+          where: { stripeSubscriptionId: subscriptionId },
+          data: { status: "past_due" },
+        });
       }
       break;
     }
@@ -110,10 +106,10 @@ export async function POST(request: Request) {
       const invoice = event.data.object as Stripe.Invoice;
       const subscriptionId = getInvoiceSubscriptionId(invoice);
       if (subscriptionId) {
-        await supabase
-          .from("subscriptions")
-          .update({ status: "active" })
-          .eq("stripe_subscription_id", subscriptionId);
+        await prisma.subscription.updateMany({
+          where: { stripeSubscriptionId: subscriptionId },
+          data: { status: "active" },
+        });
       }
       break;
     }

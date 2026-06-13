@@ -14,6 +14,13 @@ type YooKassaPaymentResponse = {
   };
 };
 
+type YooKassaPaymentDetails = YooKassaPaymentResponse & {
+  metadata?: {
+    shopId?: string;
+    plan?: "starter" | "pro" | "business";
+  };
+};
+
 type CreateYooKassaPaymentInput = {
   amount: number;
   description: string;
@@ -74,6 +81,26 @@ export async function createYooKassaPayment({
 
   if (!payload.confirmation?.confirmation_url) {
     throw new Error("ЮKassa не вернула ссылку для подтверждения платежа.");
+  }
+
+  return payload;
+}
+
+export async function getYooKassaPayment(paymentId: string) {
+  const response = await fetch(`https://api.yookassa.ru/v3/payments/${paymentId}`, {
+    method: "GET",
+    headers: {
+      Authorization: getYooKassaAuthHeader(),
+      "Content-Type": "application/json",
+    },
+  });
+
+  const payload = (await response.json()) as YooKassaPaymentDetails & {
+    description?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.description ?? "Не удалось проверить платёж в ЮKassa.");
   }
 
   return payload;

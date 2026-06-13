@@ -27,22 +27,38 @@ export function RegisterForm() {
         <form action={formAction} className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="fullName">Полное имя</Label>
-            <Input id="fullName" name="fullName" placeholder="Анна Морозова" required />
+            <Input id="fullName" name="fullName" autoComplete="name" placeholder="Анна Морозова" required />
           </div>
           <div className="grid gap-2">
               <Label htmlFor="email">Электронная почта</Label>
-            <Input id="email" name="email" type="email" placeholder="owner@bloom.house" required />
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="owner@bloom.house"
+              required
+            />
           </div>
           <div className="grid gap-2 md:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="password">Пароль</Label>
-              <Input id="password" name="password" type="password" required />
+              <Input id="password" name="password" type="password" autoComplete="new-password" required />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="confirmPassword">Подтвердите пароль</Label>
-              <Input id="confirmPassword" name="confirmPassword" type="password" required />
+              <Input
+                id="confirmPassword"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                required
+              />
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Используйте минимум 8 символов: буквы и цифры.
+          </p>
           <ActionMessage state={state} />
           <SubmitButton className="w-full">Создать аккаунт</SubmitButton>
           <p className="text-sm text-muted-foreground">

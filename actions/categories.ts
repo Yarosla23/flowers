@@ -4,32 +4,22 @@ import { revalidatePath } from "next/cache";
 
 import type { ActionState } from "@/actions/shared";
 import { requireShopMembership } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { sanitizePlainText } from "@/lib/sanitize";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { slugify } from "@/lib/utils";
 import { categorySchema } from "@/lib/validators/catalog";
 
-async function generateCategorySlug(
-  shopId: string,
-  title: string,
-  supabase: Awaited<ReturnType<typeof getSupabaseServerClient>>,
-) {
+async function generateCategorySlug(shopId: string, title: string) {
   const baseSlug = slugify(title) || `category-${Date.now()}`;
   let candidate = baseSlug;
   let suffix = 2;
 
   while (true) {
-    const { data: existing } = await supabase
-      .from("categories")
-      .select("id")
-      .eq("shop_id", shopId)
-      .eq("slug", candidate)
-      .maybeSingle();
-
-    if (!existing) {
-      return candidate;
-    }
-
+    const existing = await prisma.category.findFirst({
+      where: { shopId, slug: candidate },
+      select: { id: true },
+    });
+    if (!existing) return candidate;
     candidate = `${baseSlug}-${suffix}`;
     suffix += 1;
   }
@@ -53,48 +43,85 @@ export async function createCategoryAction(
     return { error: parsed.error.issues[0]?.message ?? "Проверьте данные категории." };
   }
 
-  const supabase = await getSupabaseServerClient();
   const slug = await generateCategorySlug(
-    membership.shop_id,
+    membership.shopId,
     sanitizePlainText(parsed.data.title),
-    supabase,
   );
-  const { error } = await supabase.from("categories").insert({
-    shop_id: membership.shop_id,
-    title: sanitizePlainText(parsed.data.title),
-    slug,
-    description: parsed.data.description
-      ? sanitizePlainText(parsed.data.description)
-      : null,
-    sort_order: parsed.data.sortOrder,
-    is_active: parsed.data.isActive,
-  });
 
-  if (error) {
-    return { error: error.message };
+  try {
+    await prisma.category.create({
+      data: {
+        shopId: membership.shopId,
+        title: sanitizePlainText(parsed.data.title),
+        slug,
+        description: parsed.data.description ? sanitizePlainText(parsed.data.description) : null,
+        sortOrder: parsed.data.sortOrder,
+        isActive: parsed.data.isActive,
+      },
+    });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Не удалось создать категорию." };
   }
 
   revalidatePath("/dashboard/categories");
-  revalidatePath(`/shop/${membership.shops.slug}`);
+  revalidatePath(`/shop/${membership.shop.slug}`);
 
   return { success: "Категория создана." };
+}
+
+export async function updateCategoryAction(
+  _prevState: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const membership = await requireShopMembership();
+  const categoryId = formData.get("categoryId");
+
+  if (typeof categoryId !== "string") {
+    return { error: "Не удалось определить категорию для обновления." };
+  }
+
+  const parsed = categorySchema.safeParse({
+    title: formData.get("title"),
+    description:
+      typeof formData.get("description") === "string" ? formData.get("description") : "",
+    sortOrder: formData.get("sortOrder"),
+    isActive: formData.get("isActive") === "on",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Проверьте данные категории." };
+  }
+
+  try {
+    await prisma.category.updateMany({
+      where: { id: categoryId, shopId: membership.shopId },
+      data: {
+        title: sanitizePlainText(parsed.data.title),
+        description: parsed.data.description ? sanitizePlainText(parsed.data.description) : null,
+        sortOrder: parsed.data.sortOrder,
+        isActive: parsed.data.isActive,
+      },
+    });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Не удалось обновить категорию." };
+  }
+
+  revalidatePath("/dashboard/categories");
+  revalidatePath(`/shop/${membership.shop.slug}`);
+
+  return { success: "Категория обновлена." };
 }
 
 export async function deleteCategoryAction(formData: FormData) {
   const membership = await requireShopMembership();
   const categoryId = formData.get("categoryId");
 
-  if (typeof categoryId !== "string") {
-    return;
-  }
+  if (typeof categoryId !== "string") return;
 
-  const supabase = await getSupabaseServerClient();
-  await supabase
-    .from("categories")
-    .delete()
-    .eq("id", categoryId)
-    .eq("shop_id", membership.shop_id);
+  await prisma.category.deleteMany({
+    where: { id: categoryId, shopId: membership.shopId },
+  });
 
   revalidatePath("/dashboard/categories");
-  revalidatePath(`/shop/${membership.shops.slug}`);
+  revalidatePath(`/shop/${membership.shop.slug}`);
 }

@@ -7,9 +7,8 @@ import type { ActionState } from "@/actions/shared";
 import { hasFullAccessOverride } from "@/lib/access";
 import { canUseFreePlan, getNextPeriodEnd } from "@/lib/billing";
 import { getCurrentProfile, requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { sanitizePlainText } from "@/lib/sanitize";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { hasSupabaseAdminKey } from "@/lib/supabase/env";
 import { onboardingSchema } from "@/lib/validators/shops";
 
 export async function createShopAction(
@@ -45,7 +44,7 @@ export async function createShopAction(
 
   const allowFreePlan = canUseFreePlan({
     hasFullAccess: hasFullAccessOverride(user.email),
-    isSuperAdmin: profile?.is_super_admin,
+    isSuperAdmin: profile?.isSuperAdmin,
   });
 
   if (parsed.data.subscriptionPlan === "free" && !allowFreePlan) {
@@ -54,118 +53,75 @@ export async function createShopAction(
 
   const storedPlan =
     parsed.data.subscriptionPlan === "free" ? "starter" : parsed.data.subscriptionPlan;
+  const trialEndsAt = new Date();
+  trialEndsAt.setDate(trialEndsAt.getDate() + 14);
+  const subscriptionStatus = parsed.data.subscriptionPlan === "free" ? "active" : "trialing";
+  const currentPeriodEnd =
+    parsed.data.subscriptionPlan === "free" ? getNextPeriodEnd(365) : trialEndsAt.toISOString();
 
   try {
-    if (!hasSupabaseAdminKey()) {
-      return {
-        error:
-          "Для завершения настройки магазина нужен серверный ключ Supabase. Добавьте SUPABASE_SECRET_KEY или SUPABASE_SERVICE_ROLE_KEY и перезапустите приложение.",
-      };
-    }
-
-    const supabase = getSupabaseAdminClient();
-    const { data: existing } = await supabase
-      .from("shops")
-      .select("id, created_by")
-      .eq("slug", parsed.data.slug)
-      .maybeSingle();
-
-    const trialEndsAt = new Date();
-    trialEndsAt.setDate(trialEndsAt.getDate() + 14);
-    const subscriptionStatus = parsed.data.subscriptionPlan === "free" ? "active" : "trialing";
-    const currentPeriodEnd =
-      parsed.data.subscriptionPlan === "free" ? getNextPeriodEnd(365) : trialEndsAt.toISOString();
+    const existing = await prisma.shop.findUnique({
+      where: { slug: parsed.data.slug },
+      select: { id: true, createdById: true },
+    });
 
     const ensureShopSetup = async (shopId: string) => {
-      const { error: membershipError } = await supabase.from("shop_users").upsert(
-        {
-          shop_id: shopId,
-          user_id: user.id,
-          role: "owner",
-        },
-        {
-          onConflict: "shop_id,user_id",
-        },
-      );
+      await prisma.shopUser.upsert({
+        where: { shopId_userId: { shopId, userId: user.id } },
+        update: {},
+        create: { shopId, userId: user.id, role: "owner" },
+      });
 
-      if (membershipError) {
-        return { error: membershipError.message };
-      }
-
-      const { error: settingsError } = await supabase.from("shop_settings").upsert(
-        {
-          shop_id: shopId,
-          support_phone: sanitizePlainText(parsed.data.phone),
+      await prisma.shopSettings.upsert({
+        where: { shopId },
+        update: {},
+        create: {
+          shopId,
+          supportPhone: sanitizePlainText(parsed.data.phone),
         },
-        {
-          onConflict: "shop_id",
-        },
-      );
+      });
 
-      if (settingsError) {
-        return { error: settingsError.message };
-      }
-
-      const { error: subscriptionError } = await supabase.from("subscriptions").upsert(
-        {
-          shop_id: shopId,
+      await prisma.subscription.upsert({
+        where: { shopId },
+        update: {},
+        create: {
+          shopId,
           plan: storedPlan,
           status: subscriptionStatus,
-          current_period_start: new Date().toISOString(),
-          current_period_end: currentPeriodEnd,
+          currentPeriodStart: new Date(),
+          currentPeriodEnd: new Date(currentPeriodEnd),
         },
-        {
-          onConflict: "shop_id",
-        },
-      );
-
-      if (subscriptionError) {
-        return { error: subscriptionError.message };
-      }
-
-      return null;
+      });
     };
 
     if (existing) {
-      if (existing.created_by !== user.id) {
+      if (existing.createdById !== user.id) {
         return { error: "Такой адрес магазина уже занят." };
       }
-
-      const repairError = await ensureShopSetup(existing.id);
-      if (repairError) {
-        return repairError;
-      }
+      await ensureShopSetup(existing.id);
     } else {
-      const { data: shop, error: shopError } = await supabase
-        .from("shops")
-        .insert({
+      const shop = await prisma.shop.create({
+        data: {
           name: sanitizePlainText(parsed.data.name),
           slug: parsed.data.slug,
-          logo_url: parsed.data.logoUrl || null,
+          logoUrl: parsed.data.logoUrl || null,
           city: sanitizePlainText(parsed.data.city),
           phone: sanitizePlainText(parsed.data.phone),
-          delivery_zones: parsed.data.deliveryZones,
-          subscription_plan: storedPlan,
-          created_by: user.id,
-        })
-        .select("*")
-        .single();
+          deliveryZones: parsed.data.deliveryZones as object[],
+          subscriptionPlan: storedPlan,
+          createdById: user.id,
+        },
+        select: { id: true },
+      });
 
-      if (shopError || !shop) {
-        return { error: shopError?.message ?? "Не удалось создать магазин." };
-      }
-
-      const repairError = await ensureShopSetup(shop.id);
-      if (repairError) {
-        return repairError;
-      }
+      await ensureShopSetup(shop.id);
     }
   } catch (error) {
     return {
       error:
         error instanceof Error
           ? error.message
-          : "Не удалось завершить настройку магазина. Проверьте серверные ключи Supabase.",
+          : "Не удалось завершить настройку магазина.",
     };
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState, type FormEvent } from "react";
+import { useActionState, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
 import type { ZodIssue } from "zod";
 
@@ -30,6 +30,8 @@ const baseZone: DeliveryZone = {
   etaMinutes: "90",
 };
 
+const onboardingDraftStorageKey = "flowersaas.onboarding-draft.v1";
+
 const stepSchemas = [
   onboardingSchema.pick({ name: true }),
   onboardingSchema.pick({ slug: true }),
@@ -50,6 +52,76 @@ const stepErrorPrefixes = [
   ["subscriptionPlan"],
 ] as const;
 
+type OnboardingDraft = {
+  step: number;
+  zones: DeliveryZone[];
+  shopName: string;
+  shopSlug: string;
+  logoUrl: string;
+  city: string;
+  phone: string;
+  subscriptionPlan: "free" | "starter" | "pro" | "business";
+};
+
+function getFallbackDraft(canUseFreePlan: boolean): OnboardingDraft {
+  return {
+    step: 0,
+    zones: [],
+    shopName: "",
+    shopSlug: "",
+    logoUrl: "",
+    city: "",
+    phone: "",
+    subscriptionPlan: canUseFreePlan ? "free" : "starter",
+  };
+}
+
+function readOnboardingDraft(canUseFreePlan: boolean): OnboardingDraft {
+  const fallback = getFallbackDraft(canUseFreePlan);
+  if (typeof window === "undefined") {
+    return fallback;
+  }
+
+  try {
+    const rawDraft = window.localStorage.getItem(onboardingDraftStorageKey);
+    if (!rawDraft) {
+      return fallback;
+    }
+
+    const draft = JSON.parse(rawDraft) as Partial<OnboardingDraft>;
+    const subscriptionPlan =
+      draft.subscriptionPlan === "starter" ||
+      draft.subscriptionPlan === "pro" ||
+      draft.subscriptionPlan === "business" ||
+      (canUseFreePlan && draft.subscriptionPlan === "free")
+        ? draft.subscriptionPlan
+        : fallback.subscriptionPlan;
+
+    return {
+      step:
+        typeof draft.step === "number"
+          ? Math.max(0, Math.min(draft.step, stepSchemas.length - 1))
+          : fallback.step,
+      zones: Array.isArray(draft.zones)
+        ? draft.zones.map((zone) => ({
+            label: typeof zone.label === "string" ? zone.label : "",
+            fee: typeof zone.fee === "string" ? zone.fee : "0",
+            etaMinutes: typeof zone.etaMinutes === "string" ? zone.etaMinutes : "90",
+          }))
+        : fallback.zones,
+      shopName: typeof draft.shopName === "string" ? draft.shopName : fallback.shopName,
+      shopSlug: typeof draft.shopSlug === "string" ? draft.shopSlug : fallback.shopSlug,
+      logoUrl: typeof draft.logoUrl === "string" ? draft.logoUrl : fallback.logoUrl,
+      city: typeof draft.city === "string" ? draft.city : fallback.city,
+      phone: typeof draft.phone === "string" ? draft.phone : fallback.phone,
+      subscriptionPlan,
+    };
+  } catch {
+    window.localStorage.removeItem(onboardingDraftStorageKey);
+    return fallback;
+  }
+}
+
 function getIssueKey(issue: ZodIssue) {
   if (!issue.path.length) {
     return "form";
@@ -59,17 +131,16 @@ function getIssueKey(issue: ZodIssue) {
 }
 
 export function OnboardingWizard({ canUseFreePlan = false }: { canUseFreePlan?: boolean }) {
+  const initialDraft = useMemo(() => readOnboardingDraft(canUseFreePlan), [canUseFreePlan]);
   const [state, formAction] = useActionState(createShopAction, initialState);
-  const [step, setStep] = useState(0);
-  const [zones, setZones] = useState<DeliveryZone[]>([]);
-  const [shopName, setShopName] = useState("");
-  const [shopSlug, setShopSlug] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [city, setCity] = useState("");
-  const [phone, setPhone] = useState("");
-  const [subscriptionPlan, setSubscriptionPlan] = useState<"free" | "starter" | "pro" | "business">(
-    canUseFreePlan ? "free" : "starter",
-  );
+  const [step, setStep] = useState(initialDraft.step);
+  const [zones, setZones] = useState<DeliveryZone[]>(initialDraft.zones);
+  const [shopName, setShopName] = useState(initialDraft.shopName);
+  const [shopSlug, setShopSlug] = useState(initialDraft.shopSlug);
+  const [logoUrl, setLogoUrl] = useState(initialDraft.logoUrl);
+  const [city, setCity] = useState(initialDraft.city);
+  const [phone, setPhone] = useState(initialDraft.phone);
+  const [subscriptionPlan, setSubscriptionPlan] = useState<"free" | "starter" | "pro" | "business">(initialDraft.subscriptionPlan);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const steps = useMemo(
@@ -94,6 +165,25 @@ export function OnboardingWizard({ canUseFreePlan = false }: { canUseFreePlan?: 
       })),
     [zones],
   );
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const draft = {
+      step,
+      zones,
+      shopName,
+      shopSlug,
+      logoUrl,
+      city,
+      phone,
+      subscriptionPlan,
+    };
+
+    window.localStorage.setItem(onboardingDraftStorageKey, JSON.stringify(draft));
+  }, [city, logoUrl, phone, shopName, shopSlug, step, subscriptionPlan, zones]);
 
   function clearError(key: string) {
     setFieldErrors((current) => {
@@ -205,6 +295,19 @@ export function OnboardingWizard({ canUseFreePlan = false }: { canUseFreePlan?: 
     }
   }
 
+  function resetDraft() {
+    setStep(0);
+    setZones([]);
+    setShopName("");
+    setShopSlug("");
+    setLogoUrl("");
+    setCity("");
+    setPhone("");
+    setSubscriptionPlan(canUseFreePlan ? "free" : "starter");
+    setFieldErrors({});
+    window.localStorage.removeItem(onboardingDraftStorageKey);
+  }
+
   const visiblePlans = canUseFreePlan
     ? [freeAccessPlan, ...subscriptionPlans]
     : subscriptionPlans;
@@ -216,6 +319,12 @@ export function OnboardingWizard({ canUseFreePlan = false }: { canUseFreePlan?: 
         <CardDescription>
           Пройдите семь шагов онбординга, чтобы запустить вашу витрину в Telegram.
         </CardDescription>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p className="text-xs text-muted-foreground">Черновик сохраняется автоматически в этом браузере.</p>
+          <Button type="button" variant="ghost" size="sm" onClick={resetDraft}>
+            Очистить черновик
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="mb-8 grid gap-3 md:grid-cols-7">
@@ -285,7 +394,7 @@ export function OnboardingWizard({ canUseFreePlan = false }: { canUseFreePlan?: 
               }}
             />
             <p className="mt-2 text-sm text-muted-foreground">
-              После создания магазина изображения товаров будут храниться в Supabase Storage. На этапе онбординга укажите публичную ссылку на логотип.
+              На этапе онбординга укажите публичную ссылку на логотип магазина.
             </p>
             {fieldErrors.logoUrl ? (
               <p className="mt-2 text-sm text-destructive">{fieldErrors.logoUrl}</p>

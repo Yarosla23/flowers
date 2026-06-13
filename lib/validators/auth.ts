@@ -20,6 +20,8 @@ export const magicLinkSchema = z.object({
     .email("Введите корректный email."),
 });
 
+export const forgotPasswordSchema = magicLinkSchema;
+
 export const registerSchema = z
   .object({
     fullName: z
@@ -32,6 +34,22 @@ export const registerSchema = z
       .trim()
       .min(1, "Введите email.")
       .email("Введите корректный email."),
+    password: z
+      .string()
+      .min(8, "Пароль должен содержать минимум 8 символов.")
+      .max(72, "Пароль не должен быть длиннее 72 символов."),
+    confirmPassword: z
+      .string()
+      .min(8, "Подтверждение пароля должно содержать минимум 8 символов.")
+      .max(72, "Подтверждение пароля не должно быть длиннее 72 символов."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Пароли не совпадают",
+    path: ["confirmPassword"],
+  });
+
+export const resetPasswordSchema = z
+  .object({
     password: z
       .string()
       .min(8, "Пароль должен содержать минимум 8 символов.")

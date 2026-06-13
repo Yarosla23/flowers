@@ -8,7 +8,7 @@ export function Label({
 }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
     <label
-      className={cn("text-sm font-medium leading-none text-foreground", className)}
+      className={cn("text-sm font-semibold leading-none text-foreground/90", className)}
       {...props}
     />
   );

@@ -18,7 +18,7 @@ export default async function DashboardOnboardingPage() {
     <OnboardingWizard
       canUseFreePlan={canUseFreePlan({
         hasFullAccess: hasFullAccessOverride(user.email),
-        isSuperAdmin: profile?.is_super_admin,
+        isSuperAdmin: profile?.isSuperAdmin,
       })}
     />
   );

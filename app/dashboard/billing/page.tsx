@@ -11,7 +11,7 @@ import {
 } from "@/lib/billing";
 import { freeAccessPlan, subscriptionPlans } from "@/lib/constants";
 import { getCurrentProfile, requireShopMembership, requireUser } from "@/lib/auth";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
 import { formatMoney } from "@/lib/utils";
 
 const subscriptionStatusLabels: Record<string, string> = {
@@ -30,10 +30,7 @@ function getPlanLabel(planKey: string) {
 }
 
 function getSubscriptionStatusLabel(status?: string | null) {
-  if (!status) {
-    return subscriptionStatusLabels.inactive;
-  }
-
+  if (!status) return subscriptionStatusLabels.inactive;
   return subscriptionStatusLabels[status] ?? status;
 }
 
@@ -41,26 +38,30 @@ export default async function DashboardBillingPage() {
   const user = await requireUser();
   const profile = await getCurrentProfile(user.id);
   const membership = await requireShopMembership();
-  const supabase = await getSupabaseServerClient();
-  const { data: subscription } = await supabase
-    .from("subscriptions")
-    .select("*")
-    .eq("shop_id", membership.shop_id)
-    .maybeSingle();
+  const subscription = await prisma.subscription.findUnique({
+    where: { shopId: membership.shopId },
+    select: { plan: true, status: true, currentPeriodEnd: true },
+  });
   const hasFullAccess = hasFullAccessOverride(user.email);
   const effectiveStatus = getEffectiveSubscriptionStatus(subscription?.status, hasFullAccess);
   const provider = getBillingProvider();
   const isDemo = isBillingDemoMode();
   const allowFreePlan = canUseFreePlan({
     hasFullAccess,
-    isSuperAdmin: profile?.is_super_admin,
+    isSuperAdmin: profile?.isSuperAdmin,
   });
-  const visiblePlans = allowFreePlan
-    ? [freeAccessPlan, ...subscriptionPlans]
-    : subscriptionPlans;
+  const visiblePlans = allowFreePlan ? [freeAccessPlan, ...subscriptionPlans] : subscriptionPlans;
 
   return (
     <div className="grid gap-6">
+      <section className="panel-muted px-5 py-5">
+        <p className="eyebrow-label">Монетизация</p>
+        <h2 className="mt-2 font-display text-3xl font-semibold leading-none sm:text-4xl">Подписка</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Выберите тариф и следите за текущим периодом оплаты.
+        </p>
+      </section>
+
       {isDemo ? (
         <Card className="border-primary/20 bg-primary/5">
           <CardContent className="p-5 text-sm text-foreground">
@@ -81,15 +82,17 @@ export default async function DashboardBillingPage() {
         <CardHeader>
           <CardTitle>Текущая подписка</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-2 text-sm text-muted-foreground">
-          <p>Тариф: {getPlanLabel(subscription?.plan ?? membership.shops.subscription_plan)}</p>
-          <p>Статус: {getSubscriptionStatusLabel(effectiveStatus)}</p>
-          <p>Провайдер оплаты: {getBillingProviderLabel(provider)}</p>
+        <CardContent className="grid gap-3 text-sm text-muted-foreground sm:grid-cols-2">
+          <p>Тариф: <span className="font-semibold text-foreground">{getPlanLabel(subscription?.plan ?? membership.shop.subscriptionPlan)}</span></p>
+          <p>Статус: <span className="font-semibold text-foreground">{getSubscriptionStatusLabel(effectiveStatus)}</span></p>
+          <p>Провайдер оплаты: <span className="font-semibold text-foreground">{getBillingProviderLabel(provider)}</span></p>
           <p>
             Окончание периода:{" "}
-            {subscription?.current_period_end
-              ? new Date(subscription.current_period_end).toLocaleDateString("ru-RU")
-              : "Не начат"}
+            <span className="font-semibold text-foreground">
+              {subscription?.currentPeriodEnd
+                ? subscription.currentPeriodEnd.toLocaleDateString("ru-RU")
+                : "Не начат"}
+            </span>
           </p>
         </CardContent>
       </Card>

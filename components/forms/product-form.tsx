@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
+import type { ComponentType } from "react";
+import { BriefcaseBusiness, CakeSlice, Check, Flower2, Sparkles } from "lucide-react";
 
 import { createProductAction, updateProductAction } from "@/actions/products";
 import { ActionMessage } from "@/components/forms/action-message";
-import { ImageUploadField } from "@/components/forms/image-upload-field";
+import { ProductMediaUploader } from "@/components/forms/product-media-uploader";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,37 +24,142 @@ type ProductFormProps = {
   product?: Product | null;
 };
 
+type OfferType = "flowers" | "sweets" | "services";
+
 type ProductFormValues = {
+  offerType: OfferType;
   title: string;
   shortDescription: string;
   description: string;
+  sizeLabel: string;
+  isFood: boolean;
+  weightGrams: string;
   price: string;
   oldPrice: string;
   stockStatus: "in_stock" | "low_stock" | "out_of_stock";
   categoryId: string;
-  gallery: string;
+  mediaUrls: string[];
   imageUrl: string;
   featured: boolean;
   isActive: boolean;
 };
 
+const offerTypeMeta: Record<
+  OfferType,
+  {
+    label: string;
+    icon: ComponentType<{ className?: string }>;
+    hint: string;
+    shortPlaceholder: string;
+    descPlaceholder: string;
+    sizeLabelText: string;
+    sizePlaceholder: string;
+  }
+> = {
+  flowers: {
+    label: "Цветы",
+    icon: Flower2,
+    hint: "Букеты, композиции, растения и подарочные наборы",
+    shortPlaceholder: "Например: Нежный букет из пионов и ранункулюсов",
+    descPlaceholder:
+      "Опишите состав, настроение, стиль оформления, сроки доставки и важные детали.",
+    sizeLabelText: "Размер / формат",
+    sizePlaceholder: "Например: M, 35x45 см, 19 стеблей",
+  },
+  sweets: {
+    label: "Сладости",
+    icon: CakeSlice,
+    hint: "Торты, десерты, подарочные боксы и кондитерские наборы",
+    shortPlaceholder: "Например: Торт Красный бархат с малиной",
+    descPlaceholder:
+      "Укажите состав, вкусы, аллергены, порционность, срок хранения и условия доставки.",
+    sizeLabelText: "Вес / порции",
+    sizePlaceholder: "Например: 1.2 кг, 8 порций",
+  },
+  services: {
+    label: "Услуги",
+    icon: BriefcaseBusiness,
+    hint: "Маникюр, парикмахер, танцы, сантехник и любые сервисы",
+    shortPlaceholder: "Например: Маникюр + укрепление за 90 минут",
+    descPlaceholder:
+      "Опишите что входит в услугу, длительность, условия записи, выезд и ограничения.",
+    sizeLabelText: "Длительность / формат",
+    sizePlaceholder: "Например: 60 минут, выезд на дом",
+  },
+};
+
+function inferOfferType(product?: Product | null): OfferType {
+  if (!product) {
+    return "flowers";
+  }
+  if (product.isFood) {
+    return "sweets";
+  }
+
+  const serviceKeywords = ["услуг", "мастер", "маникюр", "стриж", "ремонт", "выезд"];
+  const title = (product.title ?? "").toLowerCase();
+  if (serviceKeywords.some((keyword) => title.includes(keyword))) {
+    return "services";
+  }
+  return "flowers";
+}
+
+function normalizeProductGallery(product?: Product | null): string[] {
+  if (!product?.gallery || !Array.isArray(product.gallery)) {
+    return [];
+  }
+
+  return (product.gallery as unknown[])
+    .filter((item): item is string => typeof item === "string" && item.length > 0)
+    .filter((item: string, index: number, source: string[]) => source.indexOf(item) === index);
+}
+
 export function ProductForm({ shopId, categories, product }: ProductFormProps) {
   const action = product ? updateProductAction.bind(null, product.id) : createProductAction;
   const [state, formAction] = useActionState(action, initialState);
-  const [isImageUploading, setIsImageUploading] = useState(false);
-  const [values, setValues] = useState<ProductFormValues>(() => ({
-    title: product?.title ?? "",
-    shortDescription: product?.short_description ?? "",
-    description: product?.description ?? "",
-    price: product?.price?.toString() ?? "",
-    oldPrice: product?.old_price?.toString() ?? "",
-    stockStatus: product?.stock_status ?? "in_stock",
-    categoryId: product?.category_id ?? "",
-    gallery: Array.isArray(product?.gallery) ? product.gallery.join(", ") : "",
-    imageUrl: product?.image_url ?? "",
-    featured: product?.featured ?? false,
-    isActive: product?.is_active ?? true,
-  }));
+  const [isUploading, setIsUploading] = useState(false);
+  const [values, setValues] = useState<ProductFormValues>(() => {
+    const mediaUrls = normalizeProductGallery(product);
+    const existingCover = product?.imageUrl ?? "";
+    const computedCover =
+      existingCover ||
+      mediaUrls.find((url) => !/\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url)) ||
+      "";
+
+    return {
+      offerType: inferOfferType(product),
+      title: product?.title ?? "",
+      shortDescription: product?.shortDescription ?? "",
+      description: product?.description ?? "",
+      sizeLabel: product?.sizeLabel ?? "",
+      isFood: product?.isFood ?? false,
+      weightGrams: product?.weightGrams?.toString() ?? "",
+      price: product?.price?.toString() ?? "",
+      oldPrice: product?.oldPrice?.toString() ?? "",
+      stockStatus: (product?.stockStatus as ProductFormValues["stockStatus"]) ?? "in_stock",
+      categoryId: product?.categoryId ?? "",
+      mediaUrls,
+      imageUrl: computedCover,
+      featured: product?.featured ?? false,
+      isActive: product?.isActive ?? true,
+    };
+  });
+
+  const typeMeta = offerTypeMeta[values.offerType];
+  const isService = values.offerType === "services";
+
+  const mediaStats = useMemo(() => {
+    let photos = 0;
+    let videos = 0;
+    values.mediaUrls.forEach((url) => {
+      if (/\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url)) {
+        videos += 1;
+      } else {
+        photos += 1;
+      }
+    });
+    return { photos, videos };
+  }, [values.mediaUrls]);
 
   function updateValue<Key extends keyof ProductFormValues>(
     key: Key,
@@ -64,207 +171,345 @@ export function ProductForm({ shopId, categories, product }: ProductFormProps) {
     }));
   }
 
+  function applyOfferType(nextType: OfferType) {
+    setValues((current) => {
+      const enforceFood = nextType === "sweets";
+      return {
+        ...current,
+        offerType: nextType,
+        isFood: enforceFood ? true : current.isFood,
+        weightGrams: enforceFood ? current.weightGrams : "",
+      };
+    });
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{product ? "Редактировать букет" : "Создать букет"}</CardTitle>
-        <CardDescription>
-          Управляйте ценой, отображением в витрине, остатками и карточкой товара.
-        </CardDescription>
+    <Card className="overflow-hidden border-white/85 bg-white/92 shadow-[0_30px_80px_rgba(187,156,152,0.14)]">
+      <CardHeader className="border-b border-white/80 bg-[linear-gradient(140deg,rgba(249,238,244,0.92)_0%,rgba(243,249,240,0.92)_50%,rgba(255,250,248,0.95)_100%)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-2xl">
+              {product ? "Редактирование карточки" : "Создание карточки"}
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Flowow-стиль: чистая структура, выразительные медиа и быстрый сценарий публикации.
+            </CardDescription>
+          </div>
+          <div className="flex gap-2">
+            <Badge variant="outline" className="bg-white/85">
+              Фото: {mediaStats.photos}
+            </Badge>
+            <Badge variant="outline" className="bg-white/85">
+              Видео: {mediaStats.videos}
+            </Badge>
+          </div>
+        </div>
       </CardHeader>
-      <CardContent>
-        <form action={formAction} className="grid gap-5">
-          <div className="grid gap-2">
-            <Label htmlFor="title">Название</Label>
-            <Input
-              id="title"
-              name="title"
-              value={values.title}
-              onChange={(event) => updateValue("title", event.target.value)}
-              required
-            />
-          </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="shortDescription">Краткое описание</Label>
-            <Input
-              id="shortDescription"
-              name="shortDescription"
-              value={values.shortDescription}
-              onChange={(event) => updateValue("shortDescription", event.target.value)}
-              required
-            />
-          </div>
+      <CardContent className="p-5 sm:p-6">
+        <form action={formAction} className="grid gap-6">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="grid gap-6">
+              <section className="rounded-[1.5rem] border border-white/85 bg-[linear-gradient(150deg,rgba(255,255,255,0.9)_0%,rgba(251,246,248,0.85)_100%)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+                  Формат карточки
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {(Object.keys(offerTypeMeta) as OfferType[]).map((type) => {
+                    const meta = offerTypeMeta[type];
+                    const Icon = meta.icon;
+                    const selected = values.offerType === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => applyOfferType(type)}
+                        className={cn(
+                          "rounded-[1.1rem] border p-4 text-left transition",
+                          selected
+                            ? "border-primary bg-white shadow-[0_12px_30px_rgba(111,145,113,0.16)]"
+                            : "border-border bg-white/80 hover:border-primary/40 hover:bg-white",
+                        )}
+                      >
+                        <Icon className="h-5 w-5 text-primary" />
+                        <p className="mt-3 text-sm font-semibold">{meta.label}</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{meta.hint}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
 
-          <div className="grid gap-2">
-            <Label htmlFor="description">Описание</Label>
-            <Textarea
-              id="description"
-              name="description"
-              value={values.description}
-              onChange={(event) => updateValue("description", event.target.value)}
-              required
-            />
-          </div>
+              <section className="rounded-[1.5rem] border border-white/85 bg-white/86 p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+                  Контент
+                </p>
+                <div className="mt-4 grid gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="title">Название</Label>
+                    <Input
+                      id="title"
+                      name="title"
+                      value={values.title}
+                      onChange={(event) => updateValue("title", event.target.value)}
+                      placeholder="Например: Букет Розовый рассвет / Маникюр + укрепление"
+                      required
+                    />
+                  </div>
 
-          <div className="grid gap-5 md:grid-cols-3">
-            <div className="grid gap-2">
-              <Label htmlFor="price">Цена</Label>
-              <Input
-                id="price"
-                name="price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={values.price}
-                onChange={(event) => updateValue("price", event.target.value)}
-                required
-              />
+                  <div className="grid gap-2">
+                    <Label htmlFor="shortDescription">Краткое описание</Label>
+                    <Input
+                      id="shortDescription"
+                      name="shortDescription"
+                      value={values.shortDescription}
+                      onChange={(event) => updateValue("shortDescription", event.target.value)}
+                      placeholder={typeMeta.shortPlaceholder}
+                      required
+                    />
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label htmlFor="description">Подробное описание</Label>
+                    <Textarea
+                      id="description"
+                      name="description"
+                      value={values.description}
+                      onChange={(event) => updateValue("description", event.target.value)}
+                      placeholder={typeMeta.descPlaceholder}
+                      className="min-h-[150px]"
+                      required
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="rounded-[1.5rem] border border-white/85 bg-white/86 p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+                  Медиа
+                </p>
+                <div className="mt-4">
+                  <ProductMediaUploader
+                    shopId={shopId}
+                    mediaUrls={values.mediaUrls}
+                    coverImageUrl={values.imageUrl}
+                    onMediaUrlsChange={(nextValue) => updateValue("mediaUrls", nextValue)}
+                    onCoverImageChange={(nextValue) => updateValue("imageUrl", nextValue)}
+                    onUploadingChange={setIsUploading}
+                  />
+                </div>
+              </section>
+
+              <section className="rounded-[1.5rem] border border-white/85 bg-white/86 p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+                  Цена и параметры
+                </p>
+                <div className="mt-4 grid gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-2">
+                      <Label htmlFor="price">{isService ? "Цена услуги" : "Цена"}</Label>
+                      <Input
+                        id="price"
+                        name="price"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={values.price}
+                        onChange={(event) => updateValue("price", event.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="oldPrice">Старая цена</Label>
+                      <Input
+                        id="oldPrice"
+                        name="oldPrice"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={values.oldPrice}
+                        onChange={(event) => updateValue("oldPrice", event.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label htmlFor="stockStatus">{isService ? "Доступность" : "Наличие"}</Label>
+                    <select
+                      id="stockStatus"
+                      name="stockStatus"
+                      value={values.stockStatus}
+                      onChange={(event) =>
+                        updateValue(
+                          "stockStatus",
+                          event.target.value as ProductFormValues["stockStatus"],
+                        )
+                      }
+                      className="h-11 rounded-2xl border border-border bg-white px-4 text-sm shadow-sm"
+                    >
+                      <option value="in_stock">{isService ? "Доступно" : "В наличии"}</option>
+                      <option value="low_stock">
+                        {isService ? "Мало слотов" : "Мало в наличии"}
+                      </option>
+                      <option value="out_of_stock">
+                        {isService ? "Недоступно" : "Нет в наличии"}
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="grid gap-2">
+                    <Label htmlFor="sizeLabel">{typeMeta.sizeLabelText}</Label>
+                    <Input
+                      id="sizeLabel"
+                      name="sizeLabel"
+                      value={values.sizeLabel}
+                      onChange={(event) => updateValue("sizeLabel", event.target.value)}
+                      placeholder={typeMeta.sizePlaceholder}
+                      maxLength={40}
+                    />
+                  </div>
+
+                  <div className="rounded-[1rem] border border-white/80 bg-secondary/20 p-4">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input
+                        type="checkbox"
+                        name="isFood"
+                        checked={values.isFood}
+                        onChange={(event) => {
+                          const nextIsFood = event.target.checked;
+                          setValues((current) => ({
+                            ...current,
+                            isFood: nextIsFood,
+                            offerType: nextIsFood ? "sweets" : current.offerType,
+                            weightGrams: nextIsFood ? current.weightGrams : "",
+                          }));
+                        }}
+                      />
+                      Пищевой товар
+                    </label>
+
+                    <div className="mt-3 grid gap-2">
+                      <Label htmlFor="weightGrams">Вес (г)</Label>
+                      <Input
+                        id="weightGrams"
+                        name="weightGrams"
+                        type="number"
+                        min="10"
+                        step="1"
+                        placeholder="Например: 550"
+                        value={values.weightGrams}
+                        onChange={(event) => updateValue("weightGrams", event.target.value)}
+                        disabled={!values.isFood}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="oldPrice">Старая цена</Label>
-              <Input
-                id="oldPrice"
-                name="oldPrice"
-                type="number"
-                min="0"
-                step="0.01"
-                value={values.oldPrice}
-                onChange={(event) => updateValue("oldPrice", event.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="stockStatus">Наличие</Label>
-              <select
-                id="stockStatus"
-                name="stockStatus"
-                value={values.stockStatus}
-                onChange={(event) =>
-                  updateValue(
-                    "stockStatus",
-                    event.target.value as ProductFormValues["stockStatus"],
-                  )
-                }
-                className="h-11 rounded-2xl border border-border bg-white px-4 text-sm shadow-sm"
+
+            <aside className="grid content-start gap-4 xl:sticky xl:top-24">
+              <section className="rounded-[1.4rem] border border-white/85 bg-[linear-gradient(150deg,rgba(250,240,245,0.88)_0%,rgba(243,249,240,0.9)_100%)] p-4">
+                <p className="text-sm font-semibold">Публикация</p>
+                <div className="mt-3 grid gap-3">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      name="featured"
+                      checked={values.featured}
+                      onChange={(event) => updateValue("featured", event.target.checked)}
+                    />
+                    Рекомендуемая карточка
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      name="isActive"
+                      checked={values.isActive}
+                      onChange={(event) => updateValue("isActive", event.target.checked)}
+                    />
+                    Показывать на витрине
+                  </label>
+                </div>
+              </section>
+
+              <section className="rounded-[1.4rem] border border-white/85 bg-white/90 p-4">
+                <p className="text-sm font-semibold">Flowow-фишки</p>
+                <div className="mt-3 grid gap-2 text-sm text-muted-foreground">
+                  <p className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-4 w-4 text-primary" />
+                    Первую обложку ставьте с крупным объектом и мягким фоном.
+                  </p>
+                  <p className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-4 w-4 text-primary" />
+                    Добавляйте короткое видео процесса, это заметно повышает отклик.
+                  </p>
+                  <p className="flex items-start gap-2">
+                    <Check className="mt-0.5 h-4 w-4 text-primary" />
+                    В первых 90 символах описания дайте главную ценность.
+                  </p>
+                </div>
+              </section>
+
+              <section className="rounded-[1.4rem] border border-white/85 bg-white/90 p-4 text-sm text-muted-foreground">
+                <p>Slug создаётся автоматически по названию.</p>
+                {isUploading ? (
+                  <p className="mt-2 text-foreground">Идёт загрузка медиа, дождитесь завершения.</p>
+                ) : null}
+              </section>
+            </aside>
+          </div>
+
+          <input type="hidden" name="categoryId" value={values.categoryId} />
+          <Input type="hidden" name="gallery" value={JSON.stringify(values.mediaUrls)} readOnly />
+          <Input type="hidden" name="imageUrl" value={values.imageUrl} readOnly />
+
+          <section className="rounded-[1.5rem] border border-white/85 bg-white/86 p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+              Категория
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => updateValue("categoryId", "")}
+                className={cn(
+                  "rounded-[1rem] border p-3 text-left transition",
+                  values.categoryId === ""
+                    ? "border-primary bg-primary/6"
+                    : "border-border bg-white hover:border-primary/40",
+                )}
               >
-                <option value="in_stock">В наличии</option>
-                <option value="low_stock">Мало в наличии</option>
-                <option value="out_of_stock">Нет в наличии</option>
-              </select>
-            </div>
-          </div>
+                <p className="text-sm font-medium">Без категории</p>
+                <p className="mt-1 text-xs text-muted-foreground">Покажется в общем каталоге</p>
+              </button>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <div className="grid gap-2">
-              <Label>Категория</Label>
-              <input type="hidden" name="categoryId" value={values.categoryId} />
-              <div className="grid gap-3">
+              {categories.map((category) => (
                 <button
+                  key={category.id}
                   type="button"
-                  onClick={() => updateValue("categoryId", "")}
+                  onClick={() => updateValue("categoryId", category.id)}
                   className={cn(
-                    "flex items-center justify-between rounded-[1.25rem] border p-4 text-left transition",
-                    values.categoryId === ""
-                      ? "border-primary bg-primary/5"
-                      : "border-border bg-white hover:border-primary/50",
+                    "rounded-[1rem] border p-3 text-left transition",
+                    values.categoryId === category.id
+                      ? "border-primary bg-primary/6"
+                      : "border-border bg-white hover:border-primary/40",
                   )}
                 >
-                  <div>
-                    <p className="font-medium">Без категории</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Товар будет показан в общем каталоге без отдельной подборки.
-                    </p>
-                  </div>
-                  {values.categoryId === "" ? <Badge>Выбрано</Badge> : null}
+                  <p className="text-sm font-medium">{category.title}</p>
+                  {values.categoryId === category.id ? (
+                    <p className="mt-1 text-xs text-primary">Выбрано</p>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted-foreground">Использовать категорию</p>
+                  )}
                 </button>
-
-                <div className="grid gap-3 md:grid-cols-2">
-                  {categories.map((category) => (
-                    <button
-                      key={category.id}
-                      type="button"
-                      onClick={() => updateValue("categoryId", category.id)}
-                      className={cn(
-                        "rounded-[1.25rem] border p-4 text-left transition",
-                        values.categoryId === category.id
-                          ? "border-primary bg-primary/5"
-                          : "border-border bg-white hover:border-primary/50",
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-medium">{category.title}</p>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {category.description || "Категория для группировки букетов на витрине."}
-                          </p>
-                        </div>
-                        {values.categoryId === category.id ? <Badge>Выбрано</Badge> : null}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              ))}
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="gallery">Ссылки на галерею</Label>
-              <Input
-                id="gallery"
-                name="gallery"
-                value={values.gallery}
-                onChange={(event) => updateValue("gallery", event.target.value)}
-                placeholder="https://... , https://..."
-              />
-            </div>
-          </div>
-
-          <ImageUploadField
-            shopId={shopId}
-            folder="products"
-            label="Главное изображение товара"
-            inputName="imageUrl"
-            defaultValue={product?.image_url}
-            value={values.imageUrl}
-            onValueChange={(nextValue) => updateValue("imageUrl", nextValue)}
-            onUploadingChange={setIsImageUploading}
-          />
-
-          <div className="rounded-2xl bg-secondary/45 p-4 text-sm text-muted-foreground">
-            Адрес товара создаётся автоматически по названию. Вручную заполнять его не нужно.
-          </div>
-
-          <div className="flex flex-wrap gap-6">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                name="featured"
-                checked={values.featured}
-                onChange={(event) => updateValue("featured", event.target.checked)}
-              />
-              Рекомендуемый товар
-            </label>
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                name="isActive"
-                checked={values.isActive}
-                onChange={(event) => updateValue("isActive", event.target.checked)}
-              />
-              Показывать на витрине
-            </label>
-          </div>
+          </section>
 
           <ActionMessage state={state} />
-          <SubmitButton
-            pendingLabel={product ? "Сохранение..." : "Создание..."}
-            disabled={isImageUploading}
-          >
-            {product ? "Сохранить букет" : "Создать букет"}
+          <SubmitButton pendingLabel={product ? "Сохранение..." : "Создание..."} disabled={isUploading}>
+            <Sparkles className="mr-2 h-4 w-4" />
+            {product ? "Сохранить карточку" : "Создать карточку"}
           </SubmitButton>
-          {isImageUploading ? (
-            <p className="text-sm text-muted-foreground">
-              Сначала дождитесь завершения загрузки изображения, затем сохраняйте товар.
-            </p>
-          ) : null}
         </form>
       </CardContent>
     </Card>

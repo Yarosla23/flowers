@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
-import type { Order } from "@/types/domain";
+import type { OrderStatus } from "@/types/domain";
 
-const variantMap: Record<Order["status"], "default" | "success" | "destructive" | "outline"> = {
+const variantMap: Record<OrderStatus, "default" | "success" | "destructive" | "outline"> = {
   pending: "outline",
   confirmed: "default",
   in_delivery: "default",
@@ -9,8 +9,8 @@ const variantMap: Record<Order["status"], "default" | "success" | "destructive" 
   cancelled: "destructive",
 };
 
-export function OrderStatusBadge({ status }: { status: Order["status"] }) {
-  const labels: Record<Order["status"], string> = {
+export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+  const labels: Record<OrderStatus, string> = {
     pending: "Ожидает",
     confirmed: "Подтверждён",
     in_delivery: "В доставке",

@@ -5,9 +5,9 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateOrderStatusAction } from "@/actions/orders";
-import type { Order } from "@/types/domain";
+import type { OrderStatus } from "@/types/domain";
 
-const statusOptions: Array<{ value: Order["status"]; label: string }> = [
+const statusOptions: Array<{ value: OrderStatus; label: string }> = [
   { value: "pending", label: "Ожидает" },
   { value: "confirmed", label: "Подтверждён" },
   { value: "in_delivery", label: "В доставке" },
@@ -20,33 +20,35 @@ export function OrderStatusControl({
   status,
 }: {
   orderId: string;
-  status: Order["status"];
+  status: OrderStatus;
 }) {
-  const [selectedStatus, setSelectedStatus] = useState<Order["status"]>(status);
+  const [selectedStatus, setSelectedStatus] = useState<OrderStatus>(status);
+  const [confirmedStatus, setConfirmedStatus] = useState<OrderStatus>(status);
   const [isPending, startTransition] = useTransition();
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <select
         value={selectedStatus}
         disabled={isPending}
         onChange={(event) => {
-          const nextStatus = event.target.value as Order["status"];
+          const nextStatus = event.target.value as OrderStatus;
           setSelectedStatus(nextStatus);
 
           startTransition(async () => {
             const result = await updateOrderStatusAction(orderId, nextStatus);
 
             if (result.error) {
-              setSelectedStatus(status);
+              setSelectedStatus(confirmedStatus);
               toast.error(result.error);
               return;
             }
 
+            setConfirmedStatus(nextStatus);
             toast.success("Статус заказа обновлён.");
           });
         }}
-        className="h-10 min-w-[170px] rounded-xl border border-border bg-white px-3 text-sm shadow-sm"
+        className="h-10 w-full rounded-xl border border-border bg-white px-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-ring sm:min-w-[170px] sm:w-auto"
       >
         {statusOptions.map((option) => (
           <option key={option.value} value={option.value}>

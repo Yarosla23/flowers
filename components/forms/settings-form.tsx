@@ -26,13 +26,13 @@ export function SettingsForm({ settings }: { settings: ShopSettings | null }) {
       </CardHeader>
       <CardContent>
         <form action={formAction} className="grid gap-5">
-          <div className="grid gap-5 md:grid-cols-2">
+          <section className="panel-muted grid gap-5 p-4 md:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="telegramChatId">ID чата Telegram</Label>
               <Input
                 id="telegramChatId"
                 name="telegramChatId"
-                defaultValue={settings?.telegram_chat_id ?? ""}
+                defaultValue={settings?.telegramChatId ?? ""}
               />
             </div>
             <div className="grid gap-2">
@@ -40,18 +40,18 @@ export function SettingsForm({ settings }: { settings: ShopSettings | null }) {
               <Input
                 id="telegramHandle"
                 name="telegramHandle"
-                defaultValue={settings?.telegram_handle ?? ""}
+                defaultValue={settings?.telegramHandle ?? ""}
               />
             </div>
-          </div>
+          </section>
 
-          <div className="grid gap-5 md:grid-cols-3">
+          <section className="panel-muted grid gap-5 p-4 md:grid-cols-3">
             <div className="grid gap-2">
               <Label htmlFor="supportPhone">Телефон для связи</Label>
               <Input
                 id="supportPhone"
                 name="supportPhone"
-                defaultValue={settings?.support_phone ?? ""}
+                defaultValue={settings?.supportPhone ?? ""}
               />
             </div>
             <div className="grid gap-2">
@@ -59,16 +59,16 @@ export function SettingsForm({ settings }: { settings: ShopSettings | null }) {
               <Input
                 id="supportUrl"
                 name="supportUrl"
-                defaultValue={settings?.support_url ?? ""}
+                defaultValue={settings?.supportUrl ?? ""}
               />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="currency">Валюта</Label>
               <Input id="currency" name="currency" defaultValue={settings?.currency ?? "RUB"} />
             </div>
-          </div>
+          </section>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <section className="panel-muted grid gap-5 p-4 md:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="deliveryFee">Стоимость доставки</Label>
               <Input
@@ -77,31 +77,31 @@ export function SettingsForm({ settings }: { settings: ShopSettings | null }) {
                 type="number"
                 step="0.01"
                 min="0"
-                defaultValue={settings?.delivery_fee ?? 0}
+                defaultValue={settings?.deliveryFee != null ? Number(settings.deliveryFee) : 0}
               />
             </div>
-            <div className="flex items-end">
+            <div className="flex items-end md:justify-end">
               <label className="flex items-center gap-2 text-sm font-medium">
                 <input
                   type="checkbox"
                   name="checkoutEnabled"
-                  defaultChecked={settings?.checkout_enabled ?? true}
+                  defaultChecked={settings?.checkoutEnabled ?? true}
                 />
                 Принимать заказы
               </label>
             </div>
-          </div>
+          </section>
 
-          <div className="grid gap-2">
+          <div className="panel-muted grid gap-2 p-4">
             <Label htmlFor="heroTitle">Заголовок витрины</Label>
-            <Input id="heroTitle" name="heroTitle" defaultValue={settings?.hero_title ?? ""} />
+            <Input id="heroTitle" name="heroTitle" defaultValue={settings?.heroTitle ?? ""} />
           </div>
-          <div className="grid gap-2">
+          <div className="panel-muted grid gap-2 p-4">
             <Label htmlFor="heroSubtitle">Подзаголовок витрины</Label>
             <Textarea
               id="heroSubtitle"
               name="heroSubtitle"
-              defaultValue={settings?.hero_subtitle ?? ""}
+              defaultValue={settings?.heroSubtitle ?? ""}
             />
           </div>
 

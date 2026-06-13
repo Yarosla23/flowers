@@ -1,161 +1,335 @@
 import { cache } from "react";
+import { Decimal } from "@prisma/client/runtime/library";
 
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 import type {
   Category,
-  OrderWithRelations,
+  DashboardAnalyticsDay,
+  DashboardOrder,
+  DashboardOrderAnalytics,
+  DashboardRecentOrder,
   ProductWithCategory,
   ShopWithSettings,
 } from "@/types/domain";
 
-export const getDashboardContext = cache(async () => {
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+const ANALYTICS_TIME_ZONE = "Europe/Moscow";
+const dayKeyFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: ANALYTICS_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const dayLabelFormatter = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: ANALYTICS_TIME_ZONE,
+  day: "numeric",
+  month: "short",
+});
 
-  if (!user) {
-    return null;
+function formatDayKey(date: Date) {
+  const parts = dayKeyFormatter.formatToParts(date);
+  const year = parts.find((p) => p.type === "year")?.value ?? "1970";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${year}-${month}-${day}`;
+}
+
+function buildDaySkeleton(periodDays: number): DashboardAnalyticsDay[] {
+  const days: DashboardAnalyticsDay[] = [];
+  const anchor = new Date();
+
+  for (let offset = periodDays - 1; offset >= 0; offset -= 1) {
+    const current = new Date(anchor);
+    current.setDate(anchor.getDate() - offset);
+    days.push({
+      key: formatDayKey(current),
+      label: dayLabelFormatter.format(current).replace(".", ""),
+      orders: 0,
+      revenue: 0,
+    });
   }
 
-  const { data: membership } = await supabase
-    .from("shop_users")
-    .select("shop_id, role, shops(*, shop_settings(*), subscriptions(*))")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  return days;
+}
+
+export const getDashboardContext = cache(async () => {
+  const session = await auth();
+  if (!session?.user) return null;
+
+  const membership = await prisma.shopUser.findFirst({
+    where: { userId: session.user.id },
+    orderBy: { createdAt: "asc" },
+    include: {
+      shop: {
+        include: {
+          settings: true,
+          subscription: true,
+        },
+      },
+    },
+  });
 
   return membership as
     | {
-        shop_id: string;
+        shopId: string;
         role: string;
-        shops: ShopWithSettings;
+        shop: ShopWithSettings;
       }
     | null;
 });
 
 export async function getDashboardMetrics(shopId: string) {
-  const supabase = await getSupabaseServerClient();
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-  const [
-    { count: ordersCount },
-    { data: orders },
-    { count: productsCount },
-    { data: customers },
-  ] = await Promise.all([
-      supabase.from("orders").select("*", { count: "exact", head: true }).eq("shop_id", shopId),
-      supabase
-        .from("orders")
-        .select("total, created_at")
-        .eq("shop_id", shopId)
-        .order("created_at", { ascending: false })
-        .limit(30),
-      supabase
-        .from("products")
-        .select("*", { count: "exact", head: true })
-        .eq("shop_id", shopId)
-        .eq("is_active", true),
-      supabase
-        .from("customers")
-        .select("created_at")
-        .eq("shop_id", shopId)
-        .gte("created_at", thirtyDaysAgo.toISOString()),
-    ]);
+  const [ordersCount, recentOrders, productsCount, customersCount] = await Promise.all([
+    prisma.order.count({ where: { shopId } }),
+    prisma.order.findMany({
+      where: { shopId },
+      select: { total: true },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
+    prisma.product.count({ where: { shopId, isActive: true } }),
+    prisma.customer.count({
+      where: { shopId, createdAt: { gte: thirtyDaysAgo } },
+    }),
+  ]);
 
-  const revenue = ((orders ?? []) as Array<{ total: number | string }>).reduce(
-    (sum: number, order: { total: number | string }) => sum + Number(order.total),
+  const revenue = recentOrders.reduce(
+    (sum, order) => sum + Number(order.total),
     0,
   );
 
   return {
-    totalOrders: ordersCount ?? 0,
+    totalOrders: ordersCount,
     revenue,
-    activeProducts: productsCount ?? 0,
-    newCustomers: customers?.length ?? 0,
+    activeProducts: productsCount,
+    newCustomers: customersCount,
+  };
+}
+
+export async function getDashboardOrderAnalytics(
+  shopId: string,
+  periodDays = 14,
+): Promise<DashboardOrderAnalytics> {
+  const days = buildDaySkeleton(periodDays);
+  const dayIndex = new Map(days.map((day, index) => [day.key, index]));
+
+  const currentPeriodStart = new Date();
+  currentPeriodStart.setDate(currentPeriodStart.getDate() - (periodDays - 1));
+  currentPeriodStart.setHours(0, 0, 0, 0);
+
+  const previousPeriodStart = new Date(currentPeriodStart);
+  previousPeriodStart.setDate(previousPeriodStart.getDate() - periodDays);
+
+  const orders = await prisma.order.findMany({
+    where: {
+      shopId,
+      createdAt: { gte: previousPeriodStart },
+    },
+    select: { createdAt: true, total: true, status: true, source: true, currency: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const totals = {
+    orders: 0,
+    revenue: 0,
+    completed: 0,
+    pending: 0,
+    cancelled: 0,
+    inDelivery: 0,
+    confirmed: 0,
+  };
+  const previousTotals = { orders: 0, revenue: 0 };
+  const sourceTotals = { telegram: 0, manual: 0 };
+  const currency = orders.at(-1)?.currency ?? "RUB";
+
+  for (const order of orders) {
+    const total = Number(order.total);
+    const dayKey = formatDayKey(order.createdAt);
+    const isCurrentPeriod = order.createdAt >= currentPeriodStart;
+
+    if (isCurrentPeriod) {
+      totals.orders += 1;
+      totals.revenue += total;
+
+      if (order.status === "completed") totals.completed += 1;
+      if (order.status === "pending") totals.pending += 1;
+      if (order.status === "cancelled") totals.cancelled += 1;
+      if (order.status === "in_delivery") totals.inDelivery += 1;
+      if (order.status === "confirmed") totals.confirmed += 1;
+
+      if (order.source === "telegram_webapp") {
+        sourceTotals.telegram += 1;
+      } else {
+        sourceTotals.manual += 1;
+      }
+
+      const index = dayIndex.get(dayKey);
+      if (index !== undefined) {
+        days[index] = {
+          ...days[index],
+          orders: days[index].orders + 1,
+          revenue: days[index].revenue + total,
+        };
+      }
+    } else {
+      previousTotals.orders += 1;
+      previousTotals.revenue += total;
+    }
+  }
+
+  const averageCheck = totals.orders > 0 ? totals.revenue / totals.orders : 0;
+  const previousAverageCheck =
+    previousTotals.orders > 0 ? previousTotals.revenue / previousTotals.orders : 0;
+  const bestDay =
+    days.reduce<DashboardAnalyticsDay | null>((acc, day) => {
+      if (!acc || day.revenue > acc.revenue) return day;
+      return acc;
+    }, null);
+  const worstDay =
+    days.reduce<DashboardAnalyticsDay | null>((acc, day) => {
+      if (!acc || day.revenue < acc.revenue) return day;
+      return acc;
+    }, null);
+
+  return {
+    periodDays,
+    currency,
+    days,
+    totals,
+    previousTotals,
+    sourceTotals,
+    averageCheck,
+    previousAverageCheck,
+    bestDay,
+    worstDay,
   };
 }
 
 export async function getShopCategories(shopId: string): Promise<Category[]> {
-  const supabase = await getSupabaseServerClient();
-  const { data } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("shop_id", shopId)
-    .order("sort_order", { ascending: true })
-    .order("title", { ascending: true });
-
-  return data ?? [];
+  return prisma.category.findMany({
+    where: { shopId },
+    orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
+  });
 }
 
 export async function getShopProducts(shopId: string): Promise<ProductWithCategory[]> {
-  const supabase = await getSupabaseServerClient();
-  const { data } = await supabase
-    .from("products")
-    .select("*, category:categories(id, title, slug)")
-    .eq("shop_id", shopId)
-    .order("created_at", { ascending: false });
+  const products = await prisma.product.findMany({
+    where: { shopId },
+    include: {
+      category: { select: { id: true, title: true, slug: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
 
-  return (data as ProductWithCategory[]) ?? [];
+  return products as ProductWithCategory[];
 }
 
-export async function getShopOrders(shopId: string): Promise<OrderWithRelations[]> {
-  const supabase = await getSupabaseServerClient();
-  const { data } = await supabase
-    .from("orders")
-    .select("*, customer:customers(*), order_items(*, product:products(id, title, slug, image_url))")
-    .eq("shop_id", shopId)
-    .order("created_at", { ascending: false });
+export async function getShopOrders(shopId: string): Promise<DashboardOrder[]> {
+  const orders = await prisma.order.findMany({
+    where: { shopId },
+    select: {
+      id: true,
+      orderNumber: true,
+      status: true,
+      currency: true,
+      total: true,
+      deliveryName: true,
+      deliveryPhone: true,
+      deliveryAddress: true,
+      deliveryNote: true,
+      deliveryAt: true,
+      createdAt: true,
+      orderItems: {
+        select: { id: true, title: true, quantity: true },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
 
-  return (data as OrderWithRelations[]) ?? [];
+  return orders as DashboardOrder[];
+}
+
+export async function getDashboardRecentOrders(
+  shopId: string,
+  limit = 5,
+): Promise<DashboardRecentOrder[]> {
+  const orders = await prisma.order.findMany({
+    where: { shopId },
+    select: {
+      id: true,
+      orderNumber: true,
+      status: true,
+      currency: true,
+      total: true,
+      deliveryName: true,
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+  });
+
+  return orders as DashboardRecentOrder[];
 }
 
 export async function getPublicShopBySlug(slug: string) {
-  const supabase = await getSupabaseServerClient();
-  const { data: shop } = await supabase
-    .from("shops")
-    .select(
-      "id, name, slug, logo_url, city, phone, delivery_zones, subscription_plan, is_active, suspended_at, created_by, created_at, updated_at, shop_settings(telegram_handle, support_phone, support_url, delivery_fee, currency, checkout_enabled, hero_title, hero_subtitle), subscriptions(status)",
-    )
-    .eq("slug", slug)
-    .eq("is_active", true)
-    .maybeSingle();
+  const shop = await prisma.shop.findFirst({
+    where: { slug, isActive: true },
+    include: {
+      settings: true,
+      subscription: true,
+    },
+  });
 
-  if (!shop) {
-    return null;
-  }
+  if (!shop) return null;
 
-  const normalizedShop = {
-    ...shop,
-    shop_settings: Array.isArray(shop.shop_settings)
-      ? (shop.shop_settings[0] ?? null)
-      : shop.shop_settings,
-    subscriptions: Array.isArray(shop.subscriptions)
-      ? (shop.subscriptions[0] ?? null)
-      : shop.subscriptions,
-  };
-
-  const [{ data: categories }, { data: products }] = await Promise.all([
-    supabase
-      .from("categories")
-      .select("*")
-      .eq("shop_id", shop.id)
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("products")
-      .select("*, category:categories(id, title, slug)")
-      .eq("shop_id", shop.id)
-      .eq("is_active", true)
-      .order("featured", { ascending: false })
-      .order("created_at", { ascending: false }),
+  const [categories, products] = await Promise.all([
+    prisma.category.findMany({
+      where: { shopId: shop.id, isActive: true },
+      orderBy: { sortOrder: "asc" },
+    }),
+    prisma.product.findMany({
+      where: { shopId: shop.id, isActive: true },
+      include: { category: { select: { id: true, title: true, slug: true } } },
+      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+    }),
   ]);
 
   return {
-    shop: normalizedShop as ShopWithSettings,
-    categories: (categories as Category[]) ?? [],
-    products: (products as ProductWithCategory[]) ?? [],
+    shop: shop as ShopWithSettings,
+    categories: categories as Category[],
+    products: products as ProductWithCategory[],
+  };
+}
+
+export async function getPublicShopProductBySlug(shopSlug: string, productSlug: string) {
+  const shop = await prisma.shop.findFirst({
+    where: { slug: shopSlug, isActive: true },
+    include: {
+      settings: true,
+      subscription: true,
+    },
+  });
+
+  if (!shop) return null;
+
+  const [product, relatedProducts] = await Promise.all([
+    prisma.product.findFirst({
+      where: { shopId: shop.id, slug: productSlug, isActive: true },
+      include: { category: { select: { id: true, title: true, slug: true } } },
+    }),
+    prisma.product.findMany({
+      where: { shopId: shop.id, isActive: true, NOT: { slug: productSlug } },
+      include: { category: { select: { id: true, title: true, slug: true } } },
+      orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
+      take: 3,
+    }),
+  ]);
+
+  return {
+    shop: shop as ShopWithSettings,
+    product: product as ProductWithCategory | null,
+    relatedProducts: relatedProducts as ProductWithCategory[],
   };
 }

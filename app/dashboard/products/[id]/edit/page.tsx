@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 
 import { ProductForm } from "@/components/forms/product-form";
 import { requireShopMembership } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getShopCategories } from "@/lib/queries";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function EditProductPage({
   params,
@@ -12,21 +12,28 @@ export default async function EditProductPage({
 }) {
   const { id } = await params;
   const membership = await requireShopMembership();
-  const supabase = await getSupabaseServerClient();
 
-  const [{ data: product }, categories] = await Promise.all([
-    supabase
-      .from("products")
-      .select("*")
-      .eq("id", id)
-      .eq("shop_id", membership.shop_id)
-      .maybeSingle(),
-    getShopCategories(membership.shop_id),
+  const [product, categories] = await Promise.all([
+    prisma.product.findFirst({
+      where: { id, shopId: membership.shopId },
+    }),
+    getShopCategories(membership.shopId),
   ]);
 
   if (!product) {
     notFound();
   }
 
-  return <ProductForm shopId={membership.shop_id} categories={categories} product={product} />;
+  return (
+    <div className="grid gap-4">
+      <div className="panel-muted px-5 py-5">
+        <p className="eyebrow-label">Products / Edit</p>
+        <h2 className="mt-2 font-display text-3xl font-semibold leading-none sm:text-4xl">Редактирование карточки</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Обновите контент, доступность и медиа, чтобы карточка оставалась актуальной.
+        </p>
+      </div>
+      <ProductForm shopId={membership.shopId} categories={categories} product={product} />
+    </div>
+  );
 }

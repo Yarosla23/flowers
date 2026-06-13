@@ -1,242 +1,308 @@
-# FlowerSaaS
+# Витрина
 
-Ориентированный на продакшн MVP SaaS для цветочных магазинов, продающих через Telegram Web App.
+SaaS-платформа для создания Telegram-магазинов. Малый бизнес (цветы, кондитерская, украшения и др.) получает публичную витрину с каталогом, корзиной и оплатой — открывается прямо в Telegram.
 
-Стек технологий:
+---
 
-- Next.js App Router + TypeScript
-- Supabase Auth, PostgreSQL, Storage, Realtime-ready schema
-- Уведомления через Telegram Bot API
-- Биллинг через ЮKassa, Stripe или demo-режим
-- Деплой на Vercel
+## Архитектура
 
-## Что включено
+```
+Покупатель (браузер / Telegram WebApp)
+            ↓
+     Next.js App (основное приложение)
+     ├── React UI          — лендинг, витрина, дашборд
+     ├── Server Actions    — вся бизнес-логика (мутации)
+     └── API Routes        — webhook-и, загрузка файлов, auth callback
+            ↓
+     PostgreSQL  ←→  Prisma ORM
+```
 
-- Мультитенантная модель магазина с использованием `shop_id` и публичных слагов (slugs)
-- Аутентификация Supabase: email/пароль и магические ссылки
-- Семишаговый процесс онбординга для новых магазинов
-- Защищенная панель управления (админка) для товаров, категорий, заказов, клиентов, биллинга и настроек
-- Публичная мобильная витрина по адресу `/shop/[slug]`
-- Локальная корзина с процессом оформления заказа
-- Подписки с поддержкой ЮKassa, Stripe и demo-режима
-- Отправка уведомлений о заказах в Telegram с глубокими ссылками в админку
-- SQL миграции Supabase с политиками RLS и хранилищем
+**Один процесс — Next.js** — закрывает и фронтенд, и бекенд.  
+`services/python-api/` — отдельный FastAPI-сервис с альтернативной реализацией тех же эндпоинтов на Python (экспериментальный, не используется в основном деплое).
+
+---
+
+## Стек технологий
+
+| Слой | Технологии |
+|------|-----------|
+| Фреймворк | Next.js 16 (App Router) |
+| Язык | TypeScript 5.9 |
+| UI | React 19 + Tailwind CSS 3.4 |
+| Анимации | Framer Motion 12, GSAP 3.15, Lenis 1.3 |
+| Иконки | Lucide React + кастомные SVG (`components/icons/`) |
+| Формы | React Hook Form + Zod |
+| ORM | Prisma 6.9 |
+| База данных | PostgreSQL |
+| Аутентификация | NextAuth.js v5 + `@auth/prisma-adapter` |
+| Платежи | Stripe, ЮKassa |
+| Изображения | Cloudinary |
+| Email | Nodemailer |
+| Тесты | Vitest 4.1 |
+
+---
 
 ## Структура проекта
 
-```text
-app/
-  auth/callback/
-  api/orders/
-  api/stripe/webhook/
-  dashboard/
-    admin/
-    billing/
-    categories/
-    customers/
-    onboarding/
-    orders/
-    products/
-    settings/
-  features/
-  login/
-  pricing/
-  register/
-  shop/[slug]/
-actions/
-components/
-  dashboard/
-  forms/
-  layout/
-  providers/
-  storefront/
-  ui/
-hooks/
-lib/
-  supabase/
-  validators/
-supabase/migrations/
-types/
+```
+.
+├── app/                        # Next.js App Router — страницы и API
+│   ├── api/
+│   │   ├── auth/[...nextauth]/ # NextAuth обработчик
+│   │   ├── orders/             # Оформление заказа (публичный API)
+│   │   ├── upload/             # Загрузка изображений через Cloudinary
+│   │   ├── stripe/webhook/     # Stripe webhook
+│   │   └── yookassa/webhook/   # ЮKassa webhook
+│   ├── dashboard/              # Личный кабинет владельца магазина
+│   │   ├── admin/              # Суперадмин (только для isSuperAdmin)
+│   │   ├── billing/            # Управление подпиской
+│   │   ├── categories/         # Категории товаров
+│   │   ├── customers/          # Покупатели
+│   │   ├── onboarding/         # Онбординг нового магазина
+│   │   ├── orders/             # Заказы
+│   │   ├── products/           # Товары
+│   │   └── settings/           # Настройки магазина
+│   ├── shop/[slug]/            # Публичная витрина магазина
+│   │   └── products/[slug]/    # Страница товара
+│   ├── login/, register/       # Аутентификация
+│   ├── forgot-password/        # Восстановление пароля
+│   ├── reset-password/
+│   ├── pricing/                # Страница тарифов
+│   ├── features/               # Страница возможностей
+│   └── page.tsx                # Лендинг
+│
+├── actions/                    # Next.js Server Actions (мутации данных)
+│   ├── admin.ts                # Управление пользователями и магазинами
+│   ├── auth.ts                 # Регистрация, вход, сброс пароля
+│   ├── billing.ts              # Подписки, оплата
+│   ├── categories.ts           # CRUD категорий
+│   ├── onboarding.ts           # Создание магазина
+│   ├── orders.ts               # Статусы заказов
+│   ├── products.ts             # CRUD товаров
+│   ├── settings.ts             # Настройки магазина
+│   └── shared.ts               # Общие хелперы для actions
+│
+├── components/
+│   ├── dashboard/              # Таблицы, карточки, sidebar дашборда
+│   ├── forms/                  # Формы (товар, категория, онбординг, auth)
+│   ├── icons/                  # Кастомные SVG-иконки (Telegram, цветок и др.)
+│   ├── landing/                # Блоки лендинга (hero, features, pricing и др.)
+│   ├── layout/                 # Хедер, футер
+│   ├── providers/              # React провайдеры (app, Telegram redirect)
+│   ├── storefront/             # Витрина (карточки товаров, корзина, checkout)
+│   └── ui/                     # Базовые UI-примитивы (button, input и др.)
+│
+├── lib/                        # Утилиты и внешние сервисы
+│   ├── validators/             # Zod-схемы валидации (auth, catalog, orders)
+│   ├── orders/                 # Checkout-сервис
+│   ├── access.ts               # Проверка прав доступа
+│   ├── auth.ts                 # Auth хелперы (getSession, requireAuth)
+│   ├── billing.ts              # Логика биллинга (Stripe / ЮKassa / demo)
+│   ├── cloudinary.ts           # Загрузка изображений
+│   ├── constants.ts            # Тарифы, константы приложения
+│   ├── email.ts                # Отправка email через Nodemailer
+│   ├── prisma.ts               # Prisma Client (singleton)
+│   ├── queries.ts              # Переиспользуемые DB-запросы
+│   ├── rate-limit.ts           # Rate limiting для публичных endpoint-ов
+│   ├── stripe.ts               # Stripe Client
+│   ├── telegram.ts             # Telegram Bot API (уведомления о заказах)
+│   └── yookassa.ts             # ЮKassa Client
+│
+├── hooks/                      # Custom React хуки
+│   ├── use-cart.ts             # Корзина (localStorage)
+│   └── use-telegram.ts         # Определение Telegram WebApp контекста
+│
+├── types/                      # TypeScript типы
+│   ├── domain.ts               # Бизнес-сущности
+│   ├── next-auth.d.ts          # Расширение типов NextAuth
+│   └── telegram.ts             # Типы Telegram WebApp API
+│
+├── tests/                      # Unit-тесты (Vitest)
+│   ├── lib/telegram.test.ts
+│   └── validators/
+│
+├── docs/                       # Техническая документация
+│   ├── 01-project-overview.md
+│   ├── 02-architecture.md
+│   ├── 03-domain-model.md
+│   ├── 04-business-flows.md
+│   ├── 05-dependencies-and-infra.md
+│   └── 06-improvements-roadmap.md
+│
+├── prisma/
+│   └── schema.prisma           # Схема БД (14 моделей)
+│
+├── services/
+│   └── python-api/             # FastAPI-сервис на Python
+│                               # Альтернативная реализация бекенда.
+│                               # Не используется в основном деплое.
+│                               # Запускается отдельно на порту 8000.
+│
+├── auth.ts                     # NextAuth конфигурация (провайдеры, callbacks)
+├── auth.config.ts              # Базовая конфигурация (Edge-совместимая)
+├── proxy.ts                    # Next.js middleware (роутинг, защита маршрутов)
+├── next.config.ts
+├── tailwind.config.ts
+├── tsconfig.json
+└── .env.example                # Шаблон переменных окружения
 ```
 
-## Модель данных
+---
 
-Основные таблицы:
+## Быстрый старт
 
-- `profiles`
-- `shops`
-- `shop_users`
-- `categories`
-- `products`
-- `customers`
-- `orders`
-- `order_items`
-- `subscriptions`
-- `shop_settings`
-
-Начальная миграция находится здесь: [supabase/migrations/20260502180000_initial_schema.sql](supabase/migrations/20260502180000_initial_schema.sql).
-
-## Переменные окружения
-
-Скопируйте `.env.example` в `.env.local` и установите значения:
-
-```bash
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-SUPABASE_SECRET_KEY=
-BILLING_PROVIDER=demo
-NEXT_PUBLIC_BILLING_PROVIDER=demo
-BILLING_DEMO_MODE=false
-NEXT_PUBLIC_BILLING_DEMO_MODE=false
-DEMO_FULL_ACCESS_EMAILS=
-YOOKASSA_SHOP_ID=
-YOOKASSA_SECRET_KEY=
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
-TELEGRAM_BOT_TOKEN=
-NEXT_PUBLIC_APP_URL=
-STRIPE_STARTER_PRICE_ID=
-STRIPE_PRO_PRICE_ID=
-STRIPE_BUSINESS_PRICE_ID=
-```
-
-## Локальная установка
-
-1. Установите зависимости.
+### 1. Установка зависимостей
 
 ```bash
 npm install
 ```
 
-2. Создайте и настройте проект в Supabase.
+### 2. Настройка окружения
 
-3. Запустите SQL миграцию в Supabase SQL Editor или через Supabase CLI.
+```bash
+cp .env.example .env.local
+```
 
-4. Для российского биллинга настройте ЮKassa или оставьте `demo`-режим для тестирования.
+Заполнить как минимум:
 
-5. Создайте Telegram-бота через BotFather и вставьте токен в `TELEGRAM_BOT_TOKEN`.
+```bash
+DATABASE_URL=postgresql://user:password@localhost:5432/vitrina
+NEXTAUTH_SECRET=случайная-строка-32-символа
+NEXTAUTH_URL=http://localhost:3000
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
 
-6. Запустите приложение.
+### 3. Применить схему БД
+
+```bash
+npx prisma db push      # для разработки
+# или
+npx prisma migrate dev  # для production-like окружения
+```
+
+### 4. Запуск
 
 ```bash
 npm run dev
 ```
 
-## Настройка Supabase
+Приложение поднимется на `http://localhost:3000`.
 
-1. Включите Email-аутентификацию в Supabase Auth.
-2. Запустите файл миграции.
-3. Убедитесь, что бакет `shop-assets` создан.
-4. Оставьте RLS включенным для всех таблиц приложения.
-5. Установите URL сайта и URL перенаправления (Redirect URL):
+---
 
-```text
-http://localhost:3000/auth/callback
-https://your-domain.com/auth/callback
-```
+## Переменные окружения
 
-## Настройка биллинга
+| Переменная | Описание | Обязательная |
+|-----------|----------|:---:|
+| `DATABASE_URL` | PostgreSQL connection string | ✓ |
+| `NEXTAUTH_SECRET` | Секрет для подписи сессий (32+ символа) | ✓ |
+| `NEXTAUTH_URL` | Публичный URL приложения | ✓ |
+| `NEXT_PUBLIC_APP_URL` | Публичный URL (для клиентского кода) | ✓ |
+| `TELEGRAM_BOT_TOKEN` | Токен бота для уведомлений о заказах | — |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary для хранения изображений | — |
+| `CLOUDINARY_API_KEY` | | — |
+| `CLOUDINARY_API_SECRET` | | — |
+| `EMAIL_FROM` | Адрес отправителя писем | — |
+| `EMAIL_SERVER` | SMTP connection string | — |
+| `BILLING_PROVIDER` | `demo` / `stripe` / `yookassa` | ✓ |
+| `STRIPE_SECRET_KEY` | | при Stripe |
+| `STRIPE_WEBHOOK_SECRET` | | при Stripe |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | | при Stripe |
+| `STRIPE_STARTER_PRICE_ID` | ID тарифа Starter в Stripe | при Stripe |
+| `STRIPE_PRO_PRICE_ID` | ID тарифа Pro | при Stripe |
+| `STRIPE_BUSINESS_PRICE_ID` | ID тарифа Business | при Stripe |
+| `YOOKASSA_SHOP_ID` | | при ЮKassa |
+| `YOOKASSA_SECRET_KEY` | | при ЮKassa |
 
-### Демо-режим
-
-Для локального тестирования без оплаты:
+Для локальной разработки без оплаты:
 
 ```bash
 BILLING_PROVIDER=demo
 NEXT_PUBLIC_BILLING_PROVIDER=demo
 BILLING_DEMO_MODE=true
 NEXT_PUBLIC_BILLING_DEMO_MODE=true
-DEMO_FULL_ACCESS_EMAILS=ayroslav56@gmail.com
+DEMO_FULL_ACCESS_EMAILS=you@example.com
 ```
 
-В этом режиме витрина и оформление заказов работают без активной подписки, а указанные email получают полный тестовый доступ.
+---
 
-### ЮKassa
+## Настройка сервисов
 
-1. Создайте магазин в ЮKassa и получите:
-   - `YOOKASSA_SHOP_ID`
-   - `YOOKASSA_SECRET_KEY`
-2. Переключите провайдера:
+### Telegram-бот
 
-```bash
-BILLING_PROVIDER=yookassa
-NEXT_PUBLIC_BILLING_PROVIDER=yookassa
+1. Создать бота через `@BotFather`, получить `TELEGRAM_BOT_TOKEN`.
+2. Каждый владелец магазина вводит свой `telegram_chat_id` в настройках дашборда.
+3. При новом заказе бот отправляет сообщение с кнопкой-ссылкой на `/dashboard/orders`.
+
+Для Telegram WebApp витрина открывается по ссылке типа:
+```
+https://t.me/НазваниеБота/app
 ```
 
-3. Настройте URL уведомлений:
+### Cloudinary
 
-```text
-https://your-domain.com/api/yookassa/webhook
-```
+Используется для хранения изображений товаров. Загрузка происходит через `/api/upload` (Server-side signed upload).
 
-4. Подпишитесь как минимум на событие `payment.succeeded`.
+1. Создать аккаунт на cloudinary.com.
+2. Добавить `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 
 ### Stripe
 
-1. Создайте три ежемесячных тарифа в Stripe:
-   - Starter
-   - Pro
-   - Business
-2. Добавьте ID цен в:
-   - `STRIPE_STARTER_PRICE_ID`
-   - `STRIPE_PRO_PRICE_ID`
-   - `STRIPE_BUSINESS_PRICE_ID`
-3. Настройте конечную точку вебхука:
+1. Создать три тарифа (Products → Prices) в Stripe Dashboard.
+2. Настроить webhook на `https://your-domain.com/api/stripe/webhook`.
+3. Подписаться на события: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_succeeded`, `invoice.payment_failed`.
 
-```text
-https://your-domain.com/api/stripe/webhook
+### ЮKassa
+
+1. Создать магазин, получить `YOOKASSA_SHOP_ID` и `YOOKASSA_SECRET_KEY`.
+2. Настроить уведомления на `https://your-domain.com/api/yookassa/webhook`.
+3. Подписаться минимум на `payment.succeeded`.
+
+---
+
+## Тесты
+
+```bash
+npm run test          # запуск
+npm run test:watch    # watch-режим
 ```
 
-4. Подпишитесь как минимум на следующие события:
-   - `checkout.session.completed`
-   - `customer.subscription.updated`
-   - `customer.subscription.deleted`
-   - `invoice.payment_succeeded`
-   - `invoice.payment_failed`
+---
 
-## Настройка Telegram-бота
+## Деплой (Vercel)
 
-1. Создайте бота через BotFather.
-2. Добавьте `TELEGRAM_BOT_TOKEN` в окружение.
-3. Каждый владелец магазина должен указать свой `telegram_chat_id` в настройках панели управления.
-4. Новые заказы инициируют `sendMessage` с инлайн-кнопкой, ведущей в `/dashboard/orders`.
+1. Импортировать репозиторий в Vercel.
+2. Добавить все переменные окружения из `.env.example`.
+3. Убедиться, что `DATABASE_URL` указывает на production PostgreSQL.
+4. После деплоя прогнать `npx prisma migrate deploy` (или через `postbuild` скрипт).
+5. Направить webhook-и Stripe / ЮKassa на production URL.
 
-## Загрузка изображений
+---
 
-- Загрузка товаров обрабатывается на стороне клиента с сжатием изображений и сохраняется в Supabase Storage по пути:
+## Python API (services/python-api/)
 
-```text
-shops/{shopId}/products/
+Отдельный FastAPI-сервис с альтернативной реализацией бекенда на Python. Не входит в основной деплой — запускается независимо:
+
+```bash
+cd services/python-api
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
 ```
 
-- На этапе онбординга принимается URL логотипа. Загрузка изображений товаров использует Supabase Storage сразу после создания магазина.
+OpenAPI-документация: `http://localhost:8000/docs`
 
-## Деплой на Vercel
+---
 
-1. Отправьте репозиторий на GitHub.
-2. Импортируйте проект в Vercel.
-3. Добавьте все переменные окружения из `.env.example`.
-4. Установите `NEXT_PUBLIC_APP_URL` на ваш продакшн-домен.
-5. Выполните повторный деплой после добавления секретов Supabase и платёжного провайдера.
-6. Направьте webhook'и Stripe или ЮKassa на продакшн-URL Vercel.
-7. В Supabase Auth добавьте продакшн-URL обратного вызова Vercel.
+## Полная документация
 
-## Заметки по безопасности
+Техническая документация в `docs/`:
 
-- Валидация на стороне сервера реализована с помощью Zod.
-- Публичное оформление заказа ограничено по частоте (rate-limiting) в памяти для защиты MVP.
-- Секреты хранятся на стороне сервера.
-- Маршруты панели управления требуют авторизованных сессий Supabase.
-- Stripe webhook проверяет подпись необработанной полезной нагрузки.
-- Текст ввода нормализуется на стороне сервера перед сохранением.
-
-## Рекомендуемые следующие шаги
-
-- Добавить вход через Telegram для покупателей витрины.
-- Заменить ограничение частоты запросов в памяти на Upstash Redis или Vercel KV.
-- Добавить экшены для изменения статуса заказа и ленту заказов в реальном времени.
-- Поддержка многопользовательских команд магазина (помимо владельцев).
-- Добавить темы публичных витрин для каждого тенанта.
+- [01. Обзор проекта](docs/01-project-overview.md)
+- [02. Архитектура и модули](docs/02-architecture.md)
+- [03. Модель данных](docs/03-domain-model.md)
+- [04. Бизнес-процессы](docs/04-business-flows.md)
+- [05. Зависимости и инфраструктура](docs/05-dependencies-and-infra.md)
+- [06. Roadmap](docs/06-improvements-roadmap.md)

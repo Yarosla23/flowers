@@ -32,11 +32,23 @@ export function LoginForm() {
           <form action={loginFormAction} className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="email">Электронная почта</Label>
-              <Input id="email" name="email" type="email" placeholder="owner@rosecity.com" required />
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="owner@rosecity.com"
+                required
+              />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="password">Пароль</Label>
-              <Input id="password" name="password" type="password" required />
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="password">Пароль</Label>
+                <Link href="/forgot-password" className="text-xs text-primary underline-offset-4 hover:underline">
+                  Забыли пароль?
+                </Link>
+              </div>
+              <Input id="password" name="password" type="password" autoComplete="current-password" required />
             </div>
             <ActionMessage state={loginState} />
             <SubmitButton className="w-full">Войти</SubmitButton>
@@ -55,7 +67,7 @@ export function LoginForm() {
           <form action={magicLinkFormAction} className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="magic-email">Электронная почта</Label>
-              <Input id="magic-email" name="email" type="email" required />
+              <Input id="magic-email" name="email" type="email" autoComplete="email" required />
             </div>
             <ActionMessage state={magicLinkState} />
             <SubmitButton variant="outline" className="w-full" pendingLabel="Отправка...">

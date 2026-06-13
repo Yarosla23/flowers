@@ -3,33 +3,25 @@
 import { revalidatePath } from "next/cache";
 
 import { requireShopMembership } from "@/lib/auth";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
-import type { Order } from "@/types/domain";
+import { prisma } from "@/lib/prisma";
 
-const allowedStatuses: Array<Order["status"]> = [
-  "pending",
-  "confirmed",
-  "in_delivery",
-  "completed",
-  "cancelled",
-];
+const allowedStatuses = ["pending", "confirmed", "in_delivery", "completed", "cancelled"] as const;
+type OrderStatus = (typeof allowedStatuses)[number];
 
-export async function updateOrderStatusAction(orderId: string, status: Order["status"]) {
+export async function updateOrderStatusAction(orderId: string, status: OrderStatus) {
   const membership = await requireShopMembership();
 
   if (!allowedStatuses.includes(status)) {
     return { error: "Некорректный статус заказа." };
   }
 
-  const supabase = await getSupabaseServerClient();
-  const { error } = await supabase
-    .from("orders")
-    .update({ status })
-    .eq("id", orderId)
-    .eq("shop_id", membership.shop_id);
-
-  if (error) {
-    return { error: error.message };
+  try {
+    await prisma.order.updateMany({
+      where: { id: orderId, shopId: membership.shopId },
+      data: { status },
+    });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Не удалось обновить статус." };
   }
 
   revalidatePath("/dashboard/orders");

@@ -1,23 +1,11 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import NextAuth from "next-auth";
 
-import { updateSupabaseSession } from "@/lib/supabase/middleware";
+import authConfig from "./auth.config";
 
-export async function proxy(request: NextRequest) {
-  const response = await updateSupabaseSession(request);
+const { auth } = NextAuth(authConfig);
 
-  const isDashboardRoute = request.nextUrl.pathname.startsWith("/dashboard");
-  const hasSupabaseSession = request.cookies
-    .getAll()
-    .some((cookie) => cookie.name.startsWith("sb-"));
-
-  if (isDashboardRoute && !hasSupabaseSession) {
-    return NextResponse.redirect(new URL("/login", request.url));
-  }
-
-  return response;
-}
+export default auth;
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login", "/register"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
 };

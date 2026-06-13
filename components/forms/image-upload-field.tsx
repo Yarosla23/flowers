@@ -6,7 +6,6 @@ import { ImagePlus, Loader2 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type ImageUploadFieldProps = {
   shopId: string;
@@ -50,23 +49,6 @@ async function compressImage(file: File) {
   }
 }
 
-function getUploadErrorMessage(errorMessage: string) {
-  const normalized = errorMessage.toLowerCase();
-
-  if (normalized.includes("bucket not found")) {
-    return "Не найден бакет `shop-assets` в Supabase Storage. Выполните миграцию до конца или создайте бакет вручную.";
-  }
-
-  if (normalized.includes("row-level security")) {
-    return "У текущего пользователя нет прав на загрузку изображения в этот магазин. Проверьте членство в магазине и policies Storage.";
-  }
-
-  if (normalized.includes("mime type") || normalized.includes("invalid content type")) {
-    return "Этот формат изображения не поддерживается. Попробуйте PNG, JPG или WebP.";
-  }
-
-  return errorMessage;
-}
 
 export function ImageUploadField({
   shopId,
@@ -125,27 +107,19 @@ export function ImageUploadField({
                 onUploadingChange?.(true);
                 try {
                   const preparedFile = await compressImage(file);
-                  const supabase = getSupabaseBrowserClient();
-                  const extension = preparedFile.name.split(".").pop() ?? "webp";
-                  const filePath = `shops/${shopId}/${folder}/${Date.now()}.${extension}`;
-                  const { error: uploadError } = await supabase.storage
-                    .from("shop-assets")
-                    .upload(filePath, preparedFile, {
-                      cacheControl: "3600",
-                      upsert: false,
-                    });
-
-                  if (uploadError) {
-                    setError(getUploadErrorMessage(uploadError.message));
+                  const body = new FormData();
+                  body.append("file", preparedFile);
+                  const response = await fetch("/api/upload", { method: "POST", body });
+                  const data = await response.json();
+                  if (!response.ok) {
+                    setError(data.error ?? "Не удалось загрузить изображение.");
                     return;
                   }
-
-                  const { data } = supabase.storage.from("shop-assets").getPublicUrl(filePath);
-                  setValue(data.publicUrl);
+                  setValue(data.url);
                 } catch (uploadError) {
                   setError(
                     uploadError instanceof Error
-                      ? getUploadErrorMessage(uploadError.message)
+                      ? uploadError.message
                       : "Не удалось загрузить изображение. Попробуйте другой файл.",
                   );
                 } finally {

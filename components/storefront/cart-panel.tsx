@@ -55,7 +55,7 @@ export function CartPanel({
           </div>
         ) : (
           items.map((item) => (
-            <div key={item.productId} className="grid grid-cols-[72px_1fr] gap-4 rounded-[1.25rem] border border-border p-3">
+            <div key={item.productId} className="grid grid-cols-[64px_1fr] gap-3 rounded-[1.25rem] border border-border p-3 sm:grid-cols-[72px_1fr] sm:gap-4">
               <div className="relative aspect-square overflow-hidden rounded-2xl bg-secondary/35">
                 {item.imageUrl ? (
                   <Image src={item.imageUrl} alt={item.title} fill className="object-cover" />
@@ -69,15 +69,21 @@ export function CartPanel({
                       {formatMoney(item.price, currency)}
                     </p>
                   </div>
-                  <button type="button" onClick={() => onRemoveItem(item.productId)}>
+                  <button
+                    type="button"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent/55 hover:text-foreground"
+                    onClick={() => onRemoveItem(item.productId)}
+                    aria-label={`Удалить ${item.title} из корзины`}
+                  >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 sm:gap-3">
                   <Button
                     type="button"
                     size="icon"
                     variant="outline"
+                    className="h-10 w-10"
                     onClick={() => onUpdateQuantity(item.productId, item.quantity - 1)}
                   >
                     <Minus className="h-4 w-4" />
@@ -89,6 +95,7 @@ export function CartPanel({
                     type="button"
                     size="icon"
                     variant="outline"
+                    className="h-10 w-10"
                     onClick={() => onUpdateQuantity(item.productId, item.quantity + 1)}
                   >
                     <Plus className="h-4 w-4" />
@@ -100,7 +107,7 @@ export function CartPanel({
         )}
       </div>
 
-        <div className="mt-6 rounded-[1.25rem] bg-secondary/35 p-4">
+      <div className="mt-6 rounded-[1.25rem] bg-secondary/35 p-4">
         <div className="mb-4 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Итого</span>
           <span className="text-lg font-semibold">{formatMoney(total, currency)}</span>

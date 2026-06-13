@@ -1,7 +1,16 @@
+import { redirect } from "next/navigation";
+
 import { LoginForm } from "@/components/forms/login-form";
 import { MarketingHeader } from "@/components/layout/marketing-header";
+import { getCurrentUser } from "@/lib/auth";
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const user = await getCurrentUser();
+
+  if (user) {
+    redirect("/dashboard");
+  }
+
   return (
     <div className="min-h-screen bg-hero-bloom">
       <MarketingHeader />

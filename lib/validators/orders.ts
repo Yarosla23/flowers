@@ -36,6 +36,17 @@ export const checkoutSchema = z.object({
     .max(500, "Комментарий не должен быть длиннее 500 символов.")
     .optional()
     .or(z.literal("")),
-  deliveryAt: z.string().trim().optional().or(z.literal("")),
+  deliveryAt: z
+    .string()
+    .trim()
+    .max(40, "Дата доставки указана некорректно.")
+    .optional()
+    .or(z.literal(""))
+    .refine((value) => !value || Number.isFinite(new Date(value).getTime()), {
+      message: "Укажите корректную дату и время доставки.",
+    }),
   items: z.array(cartItemSchema).min(1, "Добавьте хотя бы один товар в корзину."),
 });
+
+export type CartItemPayload = z.infer<typeof cartItemSchema>;
+export type CheckoutPayload = z.infer<typeof checkoutSchema>;

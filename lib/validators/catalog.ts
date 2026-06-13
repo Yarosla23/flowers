@@ -5,7 +5,7 @@ export const categorySchema = z.object({
     .string()
     .trim()
     .min(2, "Название категории должно содержать минимум 2 символа.")
-    .max(80, "Название категории не должно быть длиннее 80 символов."),
+    .max(40, "Название категории не должно быть длиннее 40 символов."),
   description: z
     .string()
     .trim()
@@ -36,6 +36,20 @@ export const productSchema = z.object({
     .trim()
     .min(4, "Краткое описание должно содержать минимум 4 символа.")
     .max(180, "Краткое описание не должно быть длиннее 180 символов."),
+  sizeLabel: z
+    .string()
+    .trim()
+    .max(40, "Размер не должен быть длиннее 40 символов.")
+    .optional()
+    .or(z.literal("")),
+  isFood: z.boolean(),
+  weightGrams: z.coerce
+    .number()
+    .int("Граммовка должна быть целым числом.")
+    .min(10, "Граммовка должна быть больше 10 г.")
+    .max(20000, "Граммовка не должна превышать 20000 г.")
+    .optional()
+    .nullable(),
   price: z.coerce
     .number()
     .min(1, "Цена должна быть не меньше 1 ₽.")
@@ -53,4 +67,12 @@ export const productSchema = z.object({
   featured: z.boolean(),
   categoryId: z.string().uuid("Некорректный идентификатор категории.").optional().nullable(),
   isActive: z.boolean(),
+}).superRefine((value, ctx) => {
+  if (value.isFood && (value.weightGrams === null || value.weightGrams === undefined)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Для еды укажите граммовку.",
+      path: ["weightGrams"],
+    });
+  }
 });

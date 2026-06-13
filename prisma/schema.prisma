@@ -1,0 +1,269 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Auth.js adapter models ────────────────────────────────────────────────
+
+model User {
+  id             String    @id @default(uuid())
+  name           String?
+  email          String?   @unique
+  emailVerified  DateTime? @map("email_verified")
+  image          String?
+  hashedPassword String?   @map("hashed_password")
+  isSuperAdmin   Boolean   @default(false) @map("is_super_admin")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  accounts  Account[]
+  sessions  Session[]
+  shopUsers ShopUser[]
+  shops     Shop[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refreshToken      String? @db.Text @map("refresh_token")
+  accessToken       String? @db.Text @map("access_token")
+  expiresAt         Int?    @map("expires_at")
+  tokenType         String? @map("token_type")
+  scope             String?
+  idToken           String? @db.Text @map("id_token")
+  sessionState      String? @map("session_state")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  email     String
+  token     String   @unique
+  expires   DateTime
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("password_reset_tokens")
+}
+
+// ─── Business domain models ────────────────────────────────────────────────
+
+model Shop {
+  id               String    @id @default(uuid())
+  name             String
+  slug             String    @unique
+  logoUrl          String?   @map("logo_url")
+  city             String
+  phone            String
+  deliveryZones    Json      @default("[]") @map("delivery_zones")
+  subscriptionPlan String    @default("starter") @map("subscription_plan")
+  isActive         Boolean   @default(true) @map("is_active")
+  suspendedAt      DateTime? @map("suspended_at")
+  createdById      String    @map("created_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  createdBy    User          @relation(fields: [createdById], references: [id])
+  shopUsers    ShopUser[]
+  categories   Category[]
+  products     Product[]
+  customers    Customer[]
+  orders       Order[]
+  subscription Subscription?
+  settings     ShopSettings?
+
+  @@map("shops")
+}
+
+model ShopUser {
+  id        String   @id @default(uuid())
+  shopId    String   @map("shop_id")
+  userId    String   @map("user_id")
+  role      String   @default("owner")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, userId])
+  @@map("shop_users")
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  shopId      String    @map("shop_id")
+  title       String
+  slug        String
+  description String?
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  shop     Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@unique([shopId, slug])
+  @@map("categories")
+}
+
+model Product {
+  id               String   @id @default(uuid())
+  shopId           String   @map("shop_id")
+  categoryId       String?  @map("category_id")
+  title            String
+  slug             String
+  description      String?
+  shortDescription String?  @map("short_description")
+  sizeLabel        String?  @map("size_label")
+  isFood           Boolean  @default(false) @map("is_food")
+  weightGrams      Int?     @map("weight_grams")
+  price            Decimal  @db.Decimal(10, 2)
+  oldPrice         Decimal? @db.Decimal(10, 2) @map("old_price")
+  imageUrl         String?  @map("image_url")
+  gallery          Json     @default("[]")
+  stockStatus      String   @default("in_stock") @map("stock_status")
+  featured         Boolean  @default(false)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  shop       Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  orderItems OrderItem[]
+
+  @@unique([shopId, slug])
+  @@map("products")
+}
+
+model Customer {
+  id          String    @id @default(uuid())
+  shopId      String    @map("shop_id")
+  name        String
+  phone       String
+  email       String?
+  lastOrderAt DateTime? @map("last_order_at")
+  totalOrders Int       @default(0) @map("total_orders")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  shop   Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@unique([shopId, phone])
+  @@map("customers")
+}
+
+model Order {
+  id              String    @id @default(uuid())
+  shopId          String    @map("shop_id")
+  customerId      String?   @map("customer_id")
+  orderNumber     Int       @default(autoincrement()) @map("order_number")
+  status          String    @default("pending")
+  currency        String    @default("RUB")
+  subtotal        Decimal   @db.Decimal(10, 2)
+  deliveryFee     Decimal   @db.Decimal(10, 2) @default(0) @map("delivery_fee")
+  total           Decimal   @db.Decimal(10, 2)
+  deliveryName    String    @map("delivery_name")
+  deliveryPhone   String    @map("delivery_phone")
+  deliveryAddress String    @map("delivery_address")
+  deliveryNote    String?   @map("delivery_note")
+  deliveryAt      DateTime? @map("delivery_at")
+  source          String    @default("manual")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  shop       Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer   Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  orderItems OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String   @map("order_id")
+  productId  String?  @map("product_id")
+  title      String
+  quantity   Int
+  unitPrice  Decimal  @db.Decimal(10, 2) @map("unit_price")
+  totalPrice Decimal  @db.Decimal(10, 2) @map("total_price")
+  imageUrl   String?  @map("image_url")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("order_items")
+}
+
+model Subscription {
+  id                     String    @id @default(uuid())
+  shopId                 String    @unique @map("shop_id")
+  stripeCustomerId       String?   @map("stripe_customer_id")
+  stripeSubscriptionId   String?   @map("stripe_subscription_id")
+  stripeCheckoutSessionId String?  @map("stripe_checkout_session_id")
+  plan                   String    @default("starter")
+  status                 String    @default("inactive")
+  currentPeriodStart     DateTime? @map("current_period_start")
+  currentPeriodEnd       DateTime? @map("current_period_end")
+  cancelAtPeriodEnd      Boolean   @default(false) @map("cancel_at_period_end")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model ShopSettings {
+  id              String   @id @default(uuid())
+  shopId          String   @unique @map("shop_id")
+  telegramChatId  String?  @map("telegram_chat_id")
+  supportPhone    String?  @map("support_phone")
+  supportUrl      String?  @map("support_url")
+  telegramHandle  String?  @map("telegram_handle")
+  deliveryFee     Decimal  @db.Decimal(10, 2) @default(0) @map("delivery_fee")
+  currency        String   @default("RUB")
+  checkoutEnabled Boolean  @default(false) @map("checkout_enabled")
+  heroTitle       String?  @map("hero_title")
+  heroSubtitle    String?  @map("hero_subtitle")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@map("shop_settings")
+}
